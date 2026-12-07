@@ -64,7 +64,7 @@ existence check at `upstream-sync.yaml` (`git ls-remote ... "$branch"`) only mat
 exact tag, so it never notices the older branch. It recurred with #78 (6.29.0, opened 2026-11-05): an unrelated Renovate bump (#71, curl) shipped
 2.11.9 while it was held, so #78 conflicted at 2.12.0; 6.29.1 appeared before anyone looked,
 so #78 was closed and 6.29.1 built by hand on the same branch scheme, which also makes the
-nightly sync skip that tag. Until this is fixed: **before merging an
+nightly sync skip that tag. Third time 2026-11-30 to 2026-12-07: #86 (6.30.0), #88 (6.31.0) and #89 (6.31.1), all at `version: 2.14.0` from 2.13.0. Nothing had shipped in between, so #89 was extended by hand (the review's `MODEL_DEPRECATIONS_*` finding plus the helm-docs 1.15.1 bump from #87) and merged as 2.14.0, and #86 and #88 were closed. The fix is overdue. Until this is fixed: **before merging an
 `upstream/*` pull request, check that its `Chart.yaml` `version` is above the last
 published one and that it is not `DIRTY`.**
 
