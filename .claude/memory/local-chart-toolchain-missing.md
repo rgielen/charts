@@ -24,7 +24,7 @@ chart-testing-action v2.9.0; take them from CI, so that a local pass means the s
 ```bash
 SP=<scratchpad>; mkdir -p "$SP/bin"
 curl -sSfL https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz | tar -xz -C "$SP/bin" crane
-curl -sSfL https://github.com/norwoodj/helm-docs/releases/download/v1.14.2/helm-docs_1.14.2_Linux_x86_64.tar.gz | tar -xz -C "$SP/bin" helm-docs
+curl -sSfL https://github.com/norwoodj/helm-docs/releases/download/v1.15.1/helm-docs_1.15.1_Linux_x86_64.tar.gz | tar -xz -C "$SP/bin" helm-docs
 
 # ct runs fine from its own tarball -- no container needed -- but it needs three things
 # the release does not carry: yamale and yamllint on PATH, and the two config files it

@@ -35,6 +35,8 @@ manifest:
     limit: 25
   telemetry:
     disabled: true
+  modelDeprecations:
+    disabled: true
 
 persistence:
   enabled: true

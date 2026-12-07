@@ -219,6 +219,13 @@
           "properties": {
             "disabled": { "type": "boolean" }
           }
+        },
+        "modelDeprecations": {
+          "type": "object",
+          "properties": {
+            "disabled": { "type": "boolean" },
+            "url": { "type": "string", "pattern": "^(https?://.+)?$" }
+          }
         }
       }
     },

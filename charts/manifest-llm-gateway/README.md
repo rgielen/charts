@@ -1,6 +1,6 @@
 # manifest-llm-gateway
 
-![Version: 2.13.0](https://img.shields.io/badge/Version-2.13.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.29.4](https://img.shields.io/badge/AppVersion-6.29.4-informational?style=flat-square)
+![Version: 2.14.0](https://img.shields.io/badge/Version-2.14.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.31.1](https://img.shields.io/badge/AppVersion-6.31.1-informational?style=flat-square)
 
 Manifest, the self-hosted LLM gateway, proxy and dashboard.
 
@@ -41,13 +41,13 @@ From the Helm repository:
 ```bash
 helm repo add rgielen https://rgielen.github.io/charts
 helm repo update
-helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.13.0
+helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.14.0
 ```
 
 Or directly from the OCI registry:
 
 ```bash
-helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.13.0
+helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.14.0
 ```
 
 ## Source Code
@@ -217,6 +217,19 @@ helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-g
 | manifest.providerOauth.minimaxClientId | string | `""` | `MINIMAX_OAUTH_CLIENT_ID` |
 | manifest.providerOauth.openaiClientId | string | `""` | `OPENAI_OAUTH_CLIENT_ID` |
 
+### Manifest: observability
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| manifest.modelDeprecations.disabled | bool | `false` | Disable the fetch of the public model deprecation catalogue (`MODEL_DEPRECATIONS_DISABLED`). At boot and about once a day the gateway reads one JSON file with a plain GET that carries nothing about this install, and uses it to tag deprecated models in the dashboard and to list the ones a harness still routes to in the notification bell. Disabled, no request is made and those tags and notifications never appear. Like `updateCheck.disabled`, this is the setting an air-gapped cluster needs. |
+| manifest.modelDeprecations.url | string | `""` | Read the catalogue from this URL instead of the upstream default `https://manifest.build/models/catalog.json` (`MODEL_DEPRECATIONS_URL`), for example from a mirror inside the cluster. Empty keeps the default. |
+| manifest.sentry.dsn | string | `""` | Sentry DSN (`SENTRY_DSN`). Sentry stays completely uninitialised while this is empty. Error capture only — no tracing, request bodies, headers or user data. |
+| manifest.sentry.environment | string | `""` | Environment tag (`SENTRY_ENVIRONMENT`). |
+| manifest.sentry.release | string | `""` | Release tag (`SENTRY_RELEASE`). |
+| manifest.telemetry.disabled | bool | `false` | Disable the anonymous usage report the upstream sends once per 24h (`MANIFEST_TELEMETRY_DISABLED`). Aggregates only: no prompts, no message contents, no API keys. An install that has not reported yet sends its first report about a minute after it starts, so set this on the first install if no report should ever leave the cluster. |
+| manifest.telemetry.endpoint | string | `""` | Send the report to your own collector instead (`TELEMETRY_ENDPOINT`). |
+| manifest.updateCheck.disabled | bool | `false` | Disable the daily call to the GitHub releases API that backs the dashboard's "new version available" badge (`MANIFEST_UPDATE_CHECK_DISABLED`). Deliberately separate from `telemetry`: that one stops the report about this install, this one stops the outbound call itself, which is what an air-gapped cluster needs. |
+
 ### Manifest: request recordings
 
 | Key | Type | Default | Description |
@@ -230,17 +243,6 @@ helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-g
 | manifest.recordings.s3.region | string | `""` | Region (`REQUEST_RECORDING_S3_REGION`). |
 | manifest.recordings.s3.secretAccessKey | string | `""` | Secret access key (`REQUEST_RECORDING_S3_SECRET_ACCESS_KEY`). |
 | manifest.recordings.storage | string | `"auto"` | Where message bodies are stored (`REQUEST_RECORDING_STORAGE`): `auto` picks S3 when a complete S3 configuration is present and the local volume otherwise. Metadata always lives in the database; only the bodies are affected by this. |
-
-### Manifest: observability
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| manifest.sentry.dsn | string | `""` | Sentry DSN (`SENTRY_DSN`). Sentry stays completely uninitialised while this is empty. Error capture only — no tracing, request bodies, headers or user data. |
-| manifest.sentry.environment | string | `""` | Environment tag (`SENTRY_ENVIRONMENT`). |
-| manifest.sentry.release | string | `""` | Release tag (`SENTRY_RELEASE`). |
-| manifest.telemetry.disabled | bool | `false` | Disable the anonymous usage report the upstream sends once per 24h (`MANIFEST_TELEMETRY_DISABLED`). Aggregates only: no prompts, no message contents, no API keys. |
-| manifest.telemetry.endpoint | string | `""` | Send the report to your own collector instead (`TELEMETRY_ENDPOINT`). |
-| manifest.updateCheck.disabled | bool | `false` | Disable the daily call to the GitHub releases API that backs the dashboard's "new version available" badge (`MANIFEST_UPDATE_CHECK_DISABLED`). Deliberately separate from `telemetry`: that one stops the report about this install, this one stops the outbound call itself, which is what an air-gapped cluster needs. |
 
 ### Persistence
 
@@ -543,7 +545,7 @@ spec:
   source:
     repoURL: https://rgielen.github.io/charts
     chart: manifest-llm-gateway
-    targetRevision: 2.13.0
+    targetRevision: 2.14.0
     helm:
       valuesObject:
         manifest:
@@ -622,6 +624,7 @@ in the left column.
 | `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | `manifest.sentry.environment`, `.release` |
 | `MANIFEST_TELEMETRY_DISABLED`, `TELEMETRY_ENDPOINT` | `manifest.telemetry.disabled`, `.endpoint` |
 | `MANIFEST_UPDATE_CHECK_DISABLED` | `manifest.updateCheck.disabled` |
+| `MODEL_DEPRECATIONS_DISABLED`, `MODEL_DEPRECATIONS_URL` | `manifest.modelDeprecations.disabled`, `.url` |
 | `SEED_DATA`, `NODE_ENV` | fixed, as in the upstream compose file |
 | anything else | `extraEnv` |
 
@@ -654,10 +657,9 @@ rather than the documented default.
 
 ## Maintainers
 
-| Name | Email | Url |
+| Name | Email | URL |
 | ---- | ------ | --- |
 | rgielen |  | <https://github.com/rgielen> |
 
 ----
 _This file is generated by [helm-docs](https://github.com/norwoodj/helm-docs). Edit `values.yaml` comments, the chart's `README.md.gotmpl`, or the shared `.helm-docs.gotmpl` — not this file._
-
