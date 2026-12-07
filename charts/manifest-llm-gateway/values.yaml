@@ -693,7 +693,9 @@ manifest:
   telemetry:
     # -- Disable the anonymous usage report the upstream sends once per 24h
     # (`MANIFEST_TELEMETRY_DISABLED`). Aggregates only: no prompts, no message
-    # contents, no API keys.
+    # contents, no API keys. An install that has not reported yet sends its
+    # first report about a minute after it starts, so set this on the first
+    # install if no report should ever leave the cluster.
     # @section -- Manifest: observability
     disabled: false
     # -- Send the report to your own collector instead (`TELEMETRY_ENDPOINT`).
@@ -708,6 +710,22 @@ manifest:
     # the outbound call itself, which is what an air-gapped cluster needs.
     # @section -- Manifest: observability
     disabled: false
+
+  modelDeprecations:
+    # -- Disable the fetch of the public model deprecation catalogue
+    # (`MODEL_DEPRECATIONS_DISABLED`). At boot and about once a day the gateway
+    # reads one JSON file with a plain GET that carries nothing about this
+    # install, and uses it to tag deprecated models in the dashboard and to list
+    # the ones a harness still routes to in the notification bell. Disabled, no
+    # request is made and those tags and notifications never appear. Like
+    # `updateCheck.disabled`, this is the setting an air-gapped cluster needs.
+    # @section -- Manifest: observability
+    disabled: false
+    # -- Read the catalogue from this URL instead of the upstream default
+    # `https://manifest.build/models/catalog.json` (`MODEL_DEPRECATIONS_URL`),
+    # for example from a mirror inside the cluster. Empty keeps the default.
+    # @section -- Manifest: observability
+    url: ""
 
 # -- Extra environment variables, in Kubernetes `env` form. Applied last, so
 # they override everything the chart sets — the escape hatch for upstream
