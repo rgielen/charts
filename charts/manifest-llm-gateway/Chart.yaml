@@ -4,9 +4,9 @@ description: Manifest, the self-hosted LLM gateway, proxy and dashboard.
 type: application
 
 # The chart's own version. Bumped on every change to this directory.
-version: 2.14.0
+version: 2.15.0
 # The packaged upstream version. Quoted so a two-segment tag stays a string.
-appVersion: "6.31.1"
+appVersion: "6.32.0"
 
 keywords:
   - llm
