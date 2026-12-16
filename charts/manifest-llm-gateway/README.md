@@ -170,6 +170,7 @@ helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-g
 | manifest.mode | string | `"selfhosted"` | Deployment mode (`MANIFEST_MODE`). `selfhosted` relaxes the SSRF rules so private and plain-http provider URLs are allowed. Set explicitly rather than left to auto-detection, exactly as the upstream compose file does. `local` is the upstream's legacy alias for `selfhosted` and behaves identically; prefer `selfhosted` for anything new. |
 | manifest.port | int | `2099` | Port the application listens on (`PORT`). |
 | manifest.publicUrl | string | derived from the first `ingress.hosts` entry when an Ingress is enabled | Public URL the dashboard is reached at (`BETTER_AUTH_URL`). Must match what the browser actually uses, or logins and OAuth callbacks break. No trailing slash — the application appends paths such as `/api/auth/...` to this value. Prefer `https://`, but plain http on a LAN or tailnet host is supported: up to appVersion 6.25.2 it left the pod in CrashLoopBackOff, because the upstream derived its MCP resource URL from this value and the MCP plugin rejects a non-HTTPS one while loading. Since 6.25.3 the upstream decides before building that plugin, so such an install boots and simply serves no MCP endpoint. What remains on plain http: no HSTS (see `disableHsts`) and no remote MCP (see `mcpEnabled`). |
+| manifest.signupsEnabled | bool | `""` | Whether new accounts may register once the first one exists (`SIGNUPS_ENABLED`), by e-mail or by a first-time social login. Empty keeps the upstream default, which follows `mode`: closed for `selfhosted` and `local`, open for `cloud`. `true` reopens registration to anyone who can reach the gateway; `false` closes it in any mode. The setup wizard can always create the first account. Upstream 6.32.0 introduced this, and with it the closed default: an install upgraded from an earlier version stops accepting new accounts unless this is set to `true`. |
 
 ### Manifest: LLM proxy
 
@@ -280,6 +281,10 @@ helm --namespace manifest install manifest rgielen/manifest-llm-gateway \
 On first boot the setup wizard at `/setup` creates the admin account — there are no
 default credentials. Add a provider, copy the generated harness key (it starts with
 `mnfst_`), and point any OpenAI-compatible client at `https://manifest.example.com/v1`.
+
+After that first account, registration is closed: since upstream 6.32.0 a self-hosted
+install refuses new accounts, by e-mail and by first-time social login alike, unless
+`manifest.signupsEnabled` is `true`. Users who already have an account are unaffected.
 
 ## Secrets
 
@@ -614,6 +619,7 @@ in the left column.
 | `MANIFEST_DISABLE_HSTS` | `manifest.disableHsts` |
 | `MCP_ENABLED` | `manifest.mcpEnabled` — see [Reverse proxy and `publicUrl`](#reverse-proxy-and-publicurl) |
 | `MCP_ALLOW_ANONYMOUS_CLIENT_REGISTRATION` | `manifest.mcpAnonymousClientRegistration` |
+| `SIGNUPS_ENABLED` | `manifest.signupsEnabled` |
 | `WINGMAN_CORS_ORIGINS` | `manifest.corsOrigins` (a list; joined with commas) |
 | `THROTTLE_TTL`, `THROTTLE_LIMIT` | `manifest.throttle.ttl`, `.limit` |
 | `AGENT_USAGE_DAILY_WORKER` | `manifest.agentUsage.dailyWorker` |
@@ -641,7 +647,6 @@ The upstream reads these and this chart does not expose them. They are decisions
 | `BACKFILL_DATABASE_URL` | The third fallback after `MIGRATION_DATABASE_URL`, which `manifest.database.migrationUrl` already sets, so the backfill resolver is already satisfied. Cloud-only besides. |
 | `AGENT_USAGE_DAILY_READS`, `AGENT_USAGE_DAILY_READ_TENANTS` | Both override *where the dashboard reads* agent usage from during the staged cutover to the daily rollups — the first forces rollups or raw queries globally, the second names the tenant IDs allowed to read rollups first. The automatic default already waits for the backfill to reach parity before switching, and a self-hosted install has one tenant and no rollout to stage. `manifest.agentUsage.dailyWorker` covers the part that is operational here: whether the rollup is written at all. |
 | `BEDROCK_RUNTIME_CHAT_VIA_RESPONSES` | A kill switch for a routing change in upstream 6.29.0: Bedrock GPT chat requests with function tools and reasoning, and GPT-6 Astra chat requests with function tools, go to the Bedrock Runtime Responses API instead of Runtime Chat Completions, which rejects them. On by default, and only the exact string `false` turns it off. A switch like this tends to disappear once the new path has settled, and a values key for it would outlive it under a pinned `targetRevision`. If you need it, set it through `extraEnv`. |
-| `PLUGIN_OTLP_ENDPOINT` | Documented in the upstream's `.env.example` but read nowhere in the server. |
 | `ERROR_PAGE_PUSH_SECRET` | Gates an internal endpoint for publishing curated error pages. Empty rejects every write, which is the right state for a self-hosted install. |
 | `CRM_METRICS_SECRET` | Guards `/api/v1/internal/crm-metrics`, the feed the hosted service's outreach CRM polls. Cloud-only, and the upstream counts anything shorter than 32 characters as unset, so leaving it empty keeps the route shut — which is what you want from an endpoint that exports user email addresses across tenants. |
 | `MANIFEST_PUBLIC_STATS` | Serves the published error pages at `/api/v1/public/error-pages` **without authentication**, for the upstream's own marketing site. The name is historical: since appVersion 6.26.0 the aggregate usage stats it once exposed are gone, and the upstream kept the variable so its existing deployments stay on. |

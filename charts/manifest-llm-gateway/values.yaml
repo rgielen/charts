@@ -324,6 +324,17 @@ manifest:
   # @section -- Manifest: core
   mcpAnonymousClientRegistration: false
 
+  # -- (bool) Whether new accounts may register once the first one exists
+  # (`SIGNUPS_ENABLED`), by e-mail or by a first-time social login. Empty keeps
+  # the upstream default, which follows `mode`: closed for `selfhosted` and
+  # `local`, open for `cloud`. `true` reopens registration to anyone who can
+  # reach the gateway; `false` closes it in any mode. The setup wizard can always
+  # create the first account. Upstream 6.32.0 introduced this, and with it the
+  # closed default: an install upgraded from an earlier version stops accepting
+  # new accounts unless this is set to `true`.
+  # @section -- Manifest: core
+  signupsEnabled: ""
+
   # -- Extra browser origins allowed to call the gateway
   # (`WINGMAN_CORS_ORIGINS`). Joined with commas.
   # @section -- Manifest: core

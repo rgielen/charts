@@ -75,6 +75,10 @@
           "type": "boolean",
           "description": "Read only while MCP is on; the upstream ANDs it with the effective MCP decision."
         },
+        "signupsEnabled": {
+          "enum": ["", true, false],
+          "description": "Empty keeps the upstream default: closed in selfhosted/local mode, open in cloud mode."
+        },
         "corsOrigins": { "type": "array", "items": { "type": "string" } },
         "authAllowedHosts": {
           "type": "array",
