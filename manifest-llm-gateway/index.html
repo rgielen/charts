@@ -22,7 +22,7 @@
 <p class="crumbs"><a href="../">Charts</a> <span>/</span> manifest-llm-gateway</p>
 <h1>manifest-llm-gateway</h1>
 <p class="lede">Manifest, the self-hosted LLM gateway, proxy and dashboard.</p>
-<p class="badges"><span class="badge"><span>Chart</span><b>2.14.0</b></span><span class="badge"><span>App</span><b>6.31.1</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
+<p class="badges"><span class="badge"><span>Chart</span><b>2.15.0</b></span><span class="badge"><span>App</span><b>6.33.0</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
 <p class="page-links"><a href="https://manifest.build">manifest.build</a></p>
 
 <div class="layout">
@@ -57,10 +57,10 @@ Kubernetes.</p>
 <p>From the Helm repository:</p>
 <pre><code class="language-bash">helm repo add rgielen https://rgielen.github.io/charts
 helm repo update
-helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.14.0
+helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.15.0
 </code></pre>
 <p>Or directly from the OCI registry:</p>
-<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.14.0
+<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.15.0
 </code></pre>
 <h2 id="source-code">Source Code<a class="anchor" href="#source-code" title="Permanent link">#</a></h2>
 <ul>
@@ -648,6 +648,12 @@ helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.14
 <td>derived from the first <code>ingress.hosts</code> entry when an Ingress is enabled</td>
 <td>Public URL the dashboard is reached at (<code>BETTER_AUTH_URL</code>). Must match what the browser actually uses, or logins and OAuth callbacks break. No trailing slash — the application appends paths such as <code>/api/auth/...</code> to this value. Prefer <code>https://</code>, but plain http on a LAN or tailnet host is supported: up to appVersion 6.25.2 it left the pod in CrashLoopBackOff, because the upstream derived its MCP resource URL from this value and the MCP plugin rejects a non-HTTPS one while loading. Since 6.25.3 the upstream decides before building that plugin, so such an install boots and simply serves no MCP endpoint. What remains on plain http: no HSTS (see <code>disableHsts</code>) and no remote MCP (see <code>mcpEnabled</code>).</td>
 </tr>
+<tr>
+<td>manifest.signupsEnabled</td>
+<td>bool</td>
+<td><code>""</code></td>
+<td>Whether new accounts may register once the first one exists (<code>SIGNUPS_ENABLED</code>), by e-mail or by a first-time social login. Empty keeps the upstream default, which follows <code>mode</code>: closed for <code>selfhosted</code> and <code>local</code>, open for <code>cloud</code>. <code>true</code> reopens registration to anyone who can reach the gateway; <code>false</code> closes it in any mode. The setup wizard can always create the first account. Upstream 6.32.0 introduced this, and with it the closed default: an install upgraded from an earlier version stops accepting new accounts unless this is set to <code>true</code>.</td>
+</tr>
 </tbody>
 </table></div>
 <h3 id="manifest-llm-proxy">Manifest: LLM proxy<a class="anchor" href="#manifest-llm-proxy" title="Permanent link">#</a></h3>
@@ -1078,6 +1084,9 @@ helm --namespace manifest install manifest rgielen/manifest-llm-gateway \
 <p>On first boot the setup wizard at <code>/setup</code> creates the admin account — there are no
 default credentials. Add a provider, copy the generated harness key (it starts with
 <code>mnfst_</code>), and point any OpenAI-compatible client at <code>https://manifest.example.com/v1</code>.</p>
+<p>After that first account, registration is closed: since upstream 6.32.0 a self-hosted
+install refuses new accounts, by e-mail and by first-time social login alike, unless
+<code>manifest.signupsEnabled</code> is <code>true</code>. Users who already have an account are unaffected.</p>
 <h2 id="secrets">Secrets<a class="anchor" href="#secrets" title="Permanent link">#</a></h2>
 <p>Sensitive settings can be given two ways:</p>
 <ul>
@@ -1319,7 +1328,7 @@ spec:
   source:
     repoURL: https://rgielen.github.io/charts
     chart: manifest-llm-gateway
-    targetRevision: 2.14.0
+    targetRevision: 2.15.0
     helm:
       valuesObject:
         manifest:
@@ -1521,6 +1530,10 @@ in the left column.</p>
 <td><code>manifest.mcpAnonymousClientRegistration</code></td>
 </tr>
 <tr>
+<td><code>SIGNUPS_ENABLED</code></td>
+<td><code>manifest.signupsEnabled</code></td>
+</tr>
+<tr>
 <td><code>WINGMAN_CORS_ORIGINS</code></td>
 <td><code>manifest.corsOrigins</code> (a list; joined with commas)</td>
 </tr>
@@ -1600,10 +1613,6 @@ in the left column.</p>
 <td>A kill switch for a routing change in upstream 6.29.0: Bedrock GPT chat requests with function tools and reasoning, and GPT-6 Astra chat requests with function tools, go to the Bedrock Runtime Responses API instead of Runtime Chat Completions, which rejects them. On by default, and only the exact string <code>false</code> turns it off. A switch like this tends to disappear once the new path has settled, and a values key for it would outlive it under a pinned <code>targetRevision</code>. If you need it, set it through <code>extraEnv</code>.</td>
 </tr>
 <tr>
-<td><code>PLUGIN_OTLP_ENDPOINT</code></td>
-<td>Documented in the upstream's <code>.env.example</code> but read nowhere in the server.</td>
-</tr>
-<tr>
 <td><code>ERROR_PAGE_PUSH_SECRET</code></td>
 <td>Gates an internal endpoint for publishing curated error pages. Empty rejects every write, which is the right state for a self-hosted install.</td>
 </tr>
@@ -1671,6 +1680,13 @@ re-released with different content.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.15.0"><code>2.15.0</code></a></td>
+<td><code>6.33.0</code></td>
+<td>2026-12-16</td>
+<td><a href="https://github.com/rgielen/charts/releases/download/manifest-llm-gateway-2.15.0/manifest-llm-gateway-2.15.0.tgz"><code>.tgz</code></a></td>
+<td><code>07561420941d464931f…</code></td>
+</tr>
 <tr>
 <td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.14.0"><code>2.14.0</code></a></td>
 <td><code>6.31.1</code></td>
@@ -1962,7 +1978,7 @@ unattended only when the bump is not a major one and the diff is clean.</p>
 </tr>
 <tr>
 <td>Release notes</td>
-<td><a href="https://github.com/mnfst/llm-gateway/releases/tag/manifest@6.31.1">manifest@6.31.1</a> — not every image tag has one</td>
+<td><a href="https://github.com/mnfst/llm-gateway/releases/tag/manifest@6.33.0">manifest@6.33.0</a> — not every image tag has one</td>
 </tr>
 <tr>
 <td>Watched files</td>
