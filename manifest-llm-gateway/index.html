@@ -22,7 +22,7 @@
 <p class="crumbs"><a href="../">Charts</a> <span>/</span> manifest-llm-gateway</p>
 <h1>manifest-llm-gateway</h1>
 <p class="lede">Manifest, the self-hosted LLM gateway, proxy and dashboard.</p>
-<p class="badges"><span class="badge"><span>Chart</span><b>2.15.0</b></span><span class="badge"><span>App</span><b>6.33.0</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
+<p class="badges"><span class="badge"><span>Chart</span><b>2.16.0</b></span><span class="badge"><span>App</span><b>6.35.0</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
 <p class="page-links"><a href="https://manifest.build">manifest.build</a></p>
 
 <div class="layout">
@@ -57,10 +57,10 @@ Kubernetes.</p>
 <p>From the Helm repository:</p>
 <pre><code class="language-bash">helm repo add rgielen https://rgielen.github.io/charts
 helm repo update
-helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.15.0
+helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.16.0
 </code></pre>
 <p>Or directly from the OCI registry:</p>
-<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.15.0
+<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.16.0
 </code></pre>
 <h2 id="source-code">Source Code<a class="anchor" href="#source-code" title="Permanent link">#</a></h2>
 <ul>
@@ -1328,7 +1328,7 @@ spec:
   source:
     repoURL: https://rgielen.github.io/charts
     chart: manifest-llm-gateway
-    targetRevision: 2.15.0
+    targetRevision: 2.16.0
     helm:
       valuesObject:
         manifest:
@@ -1613,16 +1613,8 @@ in the left column.</p>
 <td>A kill switch for a routing change in upstream 6.29.0: Bedrock GPT chat requests with function tools and reasoning, and GPT-6 Astra chat requests with function tools, go to the Bedrock Runtime Responses API instead of Runtime Chat Completions, which rejects them. On by default, and only the exact string <code>false</code> turns it off. A switch like this tends to disappear once the new path has settled, and a values key for it would outlive it under a pinned <code>targetRevision</code>. If you need it, set it through <code>extraEnv</code>.</td>
 </tr>
 <tr>
-<td><code>ERROR_PAGE_PUSH_SECRET</code></td>
-<td>Gates an internal endpoint for publishing curated error pages. Empty rejects every write, which is the right state for a self-hosted install.</td>
-</tr>
-<tr>
 <td><code>CRM_METRICS_SECRET</code></td>
 <td>Guards <code>/api/v1/internal/crm-metrics</code>, the feed the hosted service's outreach CRM polls. Cloud-only, and the upstream counts anything shorter than 32 characters as unset, so leaving it empty keeps the route shut — which is what you want from an endpoint that exports user email addresses across tenants.</td>
-</tr>
-<tr>
-<td><code>MANIFEST_PUBLIC_STATS</code></td>
-<td>Serves the published error pages at <code>/api/v1/public/error-pages</code> <strong>without authentication</strong>, for the upstream's own marketing site. The name is historical: since appVersion 6.26.0 the aggregate usage stats it once exposed are gone, and the upstream kept the variable so its existing deployments stay on.</td>
 </tr>
 <tr>
 <td><code>MAILGUN_API_KEY</code>, <code>MAILGUN_DOMAIN</code>, <code>NOTIFICATION_FROM_EMAIL</code></td>
@@ -1680,6 +1672,13 @@ re-released with different content.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.16.0"><code>2.16.0</code></a></td>
+<td><code>6.35.0</code></td>
+<td>2026-12-24</td>
+<td><a href="https://github.com/rgielen/charts/releases/download/manifest-llm-gateway-2.16.0/manifest-llm-gateway-2.16.0.tgz"><code>.tgz</code></a></td>
+<td><code>fcdc2a4e0fd4749eb6c…</code></td>
+</tr>
 <tr>
 <td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.15.0"><code>2.15.0</code></a></td>
 <td><code>6.33.0</code></td>
@@ -1978,7 +1977,7 @@ unattended only when the bump is not a major one and the diff is clean.</p>
 </tr>
 <tr>
 <td>Release notes</td>
-<td><a href="https://github.com/mnfst/llm-gateway/releases/tag/manifest@6.33.0">manifest@6.33.0</a> — not every image tag has one</td>
+<td><a href="https://github.com/mnfst/llm-gateway/releases/tag/manifest@6.35.0">manifest@6.35.0</a> — not every image tag has one</td>
 </tr>
 <tr>
 <td>Watched files</td>
