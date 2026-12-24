@@ -201,6 +201,14 @@ the upstream publishes image tags with no matching GitHub release — and diffs 
 `-watch-paths` files between them. Everything it cannot determine is `review`, which holds
 the pull request with the diff in its body. It never decides whether a change *matters*.
 
+Each chart has **one** update branch, `upstream/<name>`, and so at most one pull request.
+When the upstream releases again while it is held, or `main` changes the chart underneath
+it, the nightly run recuts the branch from `main` and rewrites the pull request in place.
+Versioned branches used to pile up instead, all computing the same chart `version`, so
+merging a second one would have published nothing. A branch carrying a commit that is not
+the workflow's own is never moved: the run warns and waits until that pull request is merged
+or closed. Committing to an `upstream/*` branch is therefore how you take it over.
+
 The workflow verifies its own pull request by *calling* `lint-test.yaml` and `pages.yaml`
 through `workflow_call` rather than waiting for them: a pull request opened with
 `GITHUB_TOKEN` never triggers `pull_request` workflows, so waiting would wait forever. This

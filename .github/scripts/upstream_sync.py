@@ -10,6 +10,7 @@ A chart opts in through annotations in its Chart.yaml:
 
 `detect` prints a JSON array of the charts whose image has a newer tag, without
 touching anything. `apply` writes the two version lines for one chart.
+`branch-state` says what to do with the update branch a chart may already have.
 
 The chart's own `version` has to move together with `appVersion`: the release
 workflow packages every chart but only publishes versions that do not exist yet,
@@ -31,6 +32,10 @@ from pathlib import Path
 ANNOTATION_IMAGE = "charts.rgielen.de/upstream-image"
 ANNOTATION_PATTERN = "charts.rgielen.de/upstream-tag-pattern"
 ANNOTATION_RELEASES = "charts.rgielen.de/upstream-releases"
+
+# The author every commit of the nightly run carries. Anything else on an update
+# branch is somebody's work.
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
@@ -156,7 +161,11 @@ def detect(charts_dir: Path, only: str | None) -> list[dict]:
                 "currentChartVersion": chart["version"],
                 "chartVersion": new_chart_version,
                 "bumpType": kind,
-                "branch": f"upstream/{directory.name}-{latest}",
+                # One branch per chart, without the version in its name. With it,
+                # every upstream release arriving while a pull request was held
+                # opened another one, all computing the same chart version from
+                # the same main -- and only the first merged would have shipped.
+                "branch": f"upstream/{directory.name}",
                 "releasesUrl": releases,
             }
         )
@@ -166,6 +175,39 @@ def detect(charts_dir: Path, only: str | None) -> list[dict]:
             file=sys.stderr,
         )
     return updates
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+def branch_state(branch: str, base: str, directory: str, app_version: str) -> str:
+    """What the nightly run should do with a chart's update branch.
+
+    absent   there is none -- cut it
+    current  it already carries this version, and the chart has not moved on
+             main since it was cut -- leave it alone
+    stale    it carries an older version, or main changed the chart underneath
+             it (the version it computed may be published by now) -- recut it
+    edited   somebody committed to it -- never overwrite that, whatever its age
+
+    `branch` and `base` are looked up on `origin`, so the caller has to have
+    fetched them. A failing git call raises: guessing here would end in either
+    a duplicate pull request or a force-push over someone's commits.
+    """
+    ref = f"refs/remotes/origin/{branch}"
+    if not git("for-each-ref", "--format=%(refname)", ref).strip():
+        return "absent"
+
+    base_ref = f"refs/remotes/origin/{base}"
+    authors = set(git("log", "--format=%ae", f"{base_ref}..{ref}").split())
+    if authors - {BOT_EMAIL}:
+        return "edited"
+
+    if parse_chart(git("show", f"{ref}:{directory}/Chart.yaml")).get("appVersion") != app_version:
+        return "stale"
+    fork = git("merge-base", base_ref, ref).strip()
+    return "stale" if git("diff", "--name-only", fork, base_ref, "--", directory).strip() else "current"
 
 
 def apply(chart_yaml: Path, app_version: str, chart_version: str) -> None:
@@ -195,9 +237,17 @@ def main() -> int:
     apply_cmd.add_argument("app_version")
     apply_cmd.add_argument("chart_version")
 
+    state_cmd = sub.add_parser("branch-state", help="print absent, current, stale or edited")
+    state_cmd.add_argument("branch")
+    state_cmd.add_argument("base")
+    state_cmd.add_argument("directory")
+    state_cmd.add_argument("app_version")
+
     args = parser.parse_args()
     if args.command == "detect":
         print(json.dumps(detect(args.charts_dir, args.chart), separators=(",", ":")))
+    elif args.command == "branch-state":
+        print(branch_state(args.branch, args.base, args.directory, args.app_version))
     else:
         apply(args.chart_yaml, args.app_version, args.chart_version)
     return 0
