@@ -51,7 +51,7 @@ See the `manifest-migration-paths` project memory for the full findings.
 emits nor documents. Most are legitimate omissions. Sort them:
 
 - **Cloud-only** — billing, plans, marketing. `STRIPE_*`, `PLAN_LIMIT_*`,
-  `ANNOUNCE_APP_URL`, `MANIFEST_PUBLIC_STATS`. Not for a self-hosted chart. Worth
+  `ANNOUNCE_APP_URL`. Not for a self-hosted chart. Worth
   one line saying so, not a value.
 - **Set by the image already** — `BIND_ADDRESS`, `NODE_ENV`. Emitting them again
   adds a way to break the deployment.
