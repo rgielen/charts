@@ -1,6 +1,6 @@
 ---
 name: hermes-webui-chart-deferred
-description: "DEFERRED: a chart for nesquena/hermes-webui is analysed and decided but not built; the plan is in .claude/plans/hermes-webui.md, tracked in issue #41"
+description: "WANTED, not built: a chart for nesquena/hermes-webui; Phase 0 measured 2026-12-31, plan and results in .claude/plans/hermes-webui.md, tracked in issue #41"
 metadata:
   type: project
 ---
@@ -31,16 +31,17 @@ past this one upstream:
   split — image contract in `-watch-paths`, what the app reads in `-config-sources` — is
   the general rule, see [[upstream-drift-layer-2-planned]].
 
-**Checked again 2026-12-31:** the stable channel, silent since July when this was analysed,
-is alive: the newest tag is `v0.52.797` (2026-12-09). The "ships a July build" objection is
-gone; the registry-side findings above were not re-verified.
+**Picked up again 2026-12-31**, when the user decided to build it. Phase 0 is measured and
+written into the plan. What shapes the chart: `/app` needs a non-root init container to seed
+it, a `preStop` hook has to signal the server because PID 1 swallows SIGTERM, and every pod
+start needs PyPI. The stable channel is alive again (`0.52.797`).
 
 **Why:** the analysis cost a full session and none of it is derivable from this repository,
 because the subject lives entirely in someone else's repository and registry. Without this
 note a later session starts by re-discovering the channel trap.
 
 **How to apply:** read `.claude/plans/hermes-webui.md` before doing anything on this topic,
-and start at its Phase 0 — the eight kind checks — rather than at the chart. Delete this
+and start from its Phase 0 results. Delete this
 memory when the chart ships or when issue #41 is closed as wontfix. Related:
 [[charts-start-at-1-0-0]], [[never-generate-secrets-in-charts]],
 [[local-chart-toolchain-missing]], [[helm-docs-template-concatenation]].
