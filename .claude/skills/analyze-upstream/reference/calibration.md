@@ -55,7 +55,7 @@ emits nor documents. Most are legitimate omissions. Sort them:
   one line saying so, not a value.
 - **Set by the image already** — `BIND_ADDRESS`, `NODE_ENV`. Emitting them again
   adds a way to break the deployment.
-- **Development-only** — `CORS_ORIGIN`, `FRONTEND_PORT`, `MANIFEST_FRONTEND_DIR`,
+- **Development-only** — `FRONTEND_PORT`, `MANIFEST_FRONTEND_DIR`,
   `MANIFEST_EMBEDDED`. Dead in a production image.
 - **Legacy fallbacks** — `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`,
   `NOTIFICATION_FROM_EMAIL`. Superseded by the `EMAIL_*` path the chart models.
