@@ -1,7 +1,7 @@
 # Plan: a chart for `hermes-webui`
 
-Status: **Phases 0 to 5 done on 2026-12-31.** The chart is `charts/hermes-webui`; what is
-left is Phase 6, the release. Tracked in <https://github.com/rgielen/charts/issues/41>.
+Status: **1.0.0 released on 2026-12-31.** The chart is `charts/hermes-webui`; what is left of
+Phase 6 is deciding whether `k3s-nuc` or `k3s-ze` runs it. Tracked in <https://github.com/rgielen/charts/issues/41>.
 
 Where the chart differs from the phases below:
 

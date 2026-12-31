@@ -15,4 +15,4 @@
 - [Local chart toolchain is missing](local-chart-toolchain-missing.md) — no crane, helm-docs or ct here; fetch the CI-pinned versions into the scratchpad, ct needs yamale, yamllint and its own etc/, and helm 4 has no `template --notes`
 - [The /analyze-upstream skill](analyze-upstream-skill.md) — interactive companion to the CI drift check, and the intended implementation of layer 2
 - [Downstream automerge needs ignoreTests](downstream-automerges-minor-bumps.md) — a repo with no checks reports status `pending` forever, so Renovate never automerges; fixed and proven end to end
-- [hermes-webui chart](hermes-webui-chart-deferred.md) — built 2026-12-31, release pending; general findings on release channels and watch paths
+- [hermes-webui chart](hermes-webui-chart.md) — 1.0.0 released 2026-12-31, cluster deployment undecided; general findings on release channels and watch paths
