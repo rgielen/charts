@@ -22,11 +22,11 @@
 <p class="crumbs"><a href="../">Charts</a> <span>/</span> manifest-llm-gateway</p>
 <h1>manifest-llm-gateway</h1>
 <p class="lede">Manifest, the self-hosted LLM gateway, proxy and dashboard.</p>
-<p class="badges"><span class="badge"><span>Chart</span><b>2.17.0</b></span><span class="badge"><span>App</span><b>6.36.5</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
+<p class="badges"><span class="badge"><span>Chart</span><b>2.18.0</b></span><span class="badge"><span>App</span><b>6.36.5</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
 <p class="page-links"><a href="https://manifest.build">manifest.build</a></p>
 
 <div class="layout">
-<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#installation">Installation</a></li><li><a href="#source-code">Source Code</a></li><li><a href="#values">Values</a><ul><li><a href="#workload">Workload</a></li><li><a href="#extensibility">Extensibility</a></li><li><a href="#networking">Networking</a></li><li><a href="#image">Image</a></li><li><a href="#manifest-operations">Manifest: operations</a></li><li><a href="#manifest-core">Manifest: core</a></li><li><a href="#manifest-llm-proxy">Manifest: LLM proxy</a></li><li><a href="#manifest-database">Manifest: database</a></li><li><a href="#manifest-email-and-oauth">Manifest: email and OAuth</a></li><li><a href="#manifest-observability">Manifest: observability</a></li><li><a href="#manifest-request-recordings">Manifest: request recordings</a></li><li><a href="#persistence">Persistence</a></li></ul></li><li><a href="#quick-start">Quick start</a></li><li><a href="#secrets">Secrets</a><ul><li><a href="#rotating-the-encryption-key">Rotating the encryption key</a></li></ul></li><li><a href="#reverse-proxy-and-publicurl">Reverse proxy and publicUrl</a><ul><li><a href="#proxies-on-public-addresses">Proxies on public addresses</a></li><li><a href="#more-than-one-host">More than one host</a></li></ul></li><li><a href="#database">Database</a></li><li><a href="#request-recordings">Request recordings</a></li><li><a href="#database-migrations">Database migrations</a></li><li><a href="#high-availability">High availability</a></li><li><a href="#upgrading">Upgrading</a></li><li><a href="#use-from-argocd">Use from ArgoCD</a></li><li><a href="#environment-variable-mapping">Environment variable mapping</a><ul><li><a href="#deliberately-not-modelled">Deliberately not modelled</a></li></ul></li><li><a href="#maintainers">Maintainers</a></li><li><a href="#published-versions">Published versions</a></li><li><a href="#upstream-tracking">Upstream tracking</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#installation">Installation</a></li><li><a href="#source-code">Source Code</a></li><li><a href="#values">Values</a><ul><li><a href="#workload">Workload</a></li><li><a href="#extensibility">Extensibility</a></li><li><a href="#networking">Networking</a></li><li><a href="#image">Image</a></li><li><a href="#manifest-operations">Manifest: operations</a></li><li><a href="#manifest-core">Manifest: core</a></li><li><a href="#manifest-observability">Manifest: observability</a></li><li><a href="#manifest-llm-proxy">Manifest: LLM proxy</a></li><li><a href="#manifest-database">Manifest: database</a></li><li><a href="#manifest-email-and-oauth">Manifest: email and OAuth</a></li><li><a href="#manifest-request-recordings">Manifest: request recordings</a></li><li><a href="#persistence">Persistence</a></li></ul></li><li><a href="#quick-start">Quick start</a></li><li><a href="#secrets">Secrets</a><ul><li><a href="#rotating-the-encryption-key">Rotating the encryption key</a></li></ul></li><li><a href="#reverse-proxy-and-publicurl">Reverse proxy and publicUrl</a><ul><li><a href="#proxies-on-public-addresses">Proxies on public addresses</a></li><li><a href="#more-than-one-host">More than one host</a></li></ul></li><li><a href="#database">Database</a></li><li><a href="#request-recordings">Request recordings</a></li><li><a href="#database-migrations">Database migrations</a></li><li><a href="#high-availability">High availability</a></li><li><a href="#upgrading">Upgrading</a></li><li><a href="#use-from-argocd">Use from ArgoCD</a></li><li><a href="#environment-variable-mapping">Environment variable mapping</a><ul><li><a href="#deliberately-not-modelled">Deliberately not modelled</a></li></ul></li><li><a href="#maintainers">Maintainers</a></li><li><a href="#published-versions">Published versions</a></li><li><a href="#upstream-tracking">Upstream tracking</a></li></ul></nav>
 <article class="prose">
 <p><a href="https://manifest.build">Manifest</a> is a self-hosted gateway in front of the LLM providers
 you already pay for. It gives you one OpenAI-compatible endpoint, a dashboard for keys,
@@ -57,10 +57,10 @@ Kubernetes.</p>
 <p>From the Helm repository:</p>
 <pre><code class="language-bash">helm repo add rgielen https://rgielen.github.io/charts
 helm repo update
-helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.17.0
+helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.18.0
 </code></pre>
 <p>Or directly from the OCI registry:</p>
-<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.17.0
+<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.18.0
 </code></pre>
 <h2 id="source-code">Source Code<a class="anchor" href="#source-code" title="Permanent link">#</a></h2>
 <ul>
@@ -656,6 +656,85 @@ helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.17
 </tr>
 </tbody>
 </table></div>
+<h3 id="manifest-observability">Manifest: observability<a class="anchor" href="#manifest-observability" title="Permanent link">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>manifest.autofix.disabled</td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Switch Autofix off for the whole install (<code>AUTOFIX_GLOBAL_ENABLED</code>, sent as <code>false</code>). Autofix repairs a request the provider rejected by sending it, <strong>request body included</strong>, to the upstream's hosted service at <code>autofix.manifest.build</code>. Self-hosted it is off for every key until somebody turns it on in the dashboard; this setting takes that choice away. It also stops the one health check every install makes to that service at boot, so an air-gapped cluster needs it as well.</td>
+</tr>
+<tr>
+<td>manifest.modelDeprecations.disabled</td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Disable the fetch of the public model deprecation catalogue (<code>MODEL_DEPRECATIONS_DISABLED</code>). At boot and about once a day the gateway reads one JSON file with a plain GET that carries nothing about this install, and uses it to tag deprecated models in the dashboard and to list the ones a key still routes to in the notification bell. Disabled, no request is made and those tags and notifications never appear. Like <code>updateCheck.disabled</code>, this is the setting an air-gapped cluster needs.</td>
+</tr>
+<tr>
+<td>manifest.modelDeprecations.url</td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Read the catalogue from this URL instead of the upstream default <code>https://manifest.build/models/catalog.json</code> (<code>MODEL_DEPRECATIONS_URL</code>), for example from a mirror inside the cluster. Empty keeps the default.</td>
+</tr>
+<tr>
+<td>manifest.modelParams.disabled</td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Disable the refresh of the provider parameter catalogue (<code>MODELPARAMS_API_DISABLED</code>). At boot and once an hour the gateway fetches from <code>modelparams.dev</code> which parameters each model accepts. Disabled, or when the fetch fails, it keeps the copy shipped with the image, which is as old as the image. An air-gapped cluster needs this or <code>modelParams.url</code>.</td>
+</tr>
+<tr>
+<td>manifest.modelParams.url</td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Read the catalogue from this URL instead of the upstream default <code>https://modelparams.dev/api/v1/models.json</code> (<code>MODELPARAMS_API_URL</code>), for example from a mirror inside the cluster. Empty keeps the default.</td>
+</tr>
+<tr>
+<td>manifest.sentry.dsn</td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Sentry DSN (<code>SENTRY_DSN</code>). Sentry stays completely uninitialised while this is empty. Error capture only — no tracing, request bodies, headers or user data.</td>
+</tr>
+<tr>
+<td>manifest.sentry.environment</td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Environment tag (<code>SENTRY_ENVIRONMENT</code>).</td>
+</tr>
+<tr>
+<td>manifest.sentry.release</td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Release tag (<code>SENTRY_RELEASE</code>).</td>
+</tr>
+<tr>
+<td>manifest.telemetry.disabled</td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Disable the anonymous usage report the upstream sends once per 24h (<code>MANIFEST_TELEMETRY_DISABLED</code>). Aggregates only: no prompts, no message contents, no API keys. An install that has not reported yet sends its first report about a minute after it starts, so set this on the first install if no report should ever leave the cluster.</td>
+</tr>
+<tr>
+<td>manifest.telemetry.endpoint</td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Send the report to your own collector instead (<code>TELEMETRY_ENDPOINT</code>).</td>
+</tr>
+<tr>
+<td>manifest.updateCheck.disabled</td>
+<td>bool</td>
+<td><code>false</code></td>
+<td>Disable the daily call to the GitHub releases API that backs the dashboard's "new version available" badge (<code>MANIFEST_UPDATE_CHECK_DISABLED</code>). Deliberately separate from <code>telemetry</code>: that one stops the report about this install, this one stops the outbound call itself, which is what an air-gapped cluster needs.</td>
+</tr>
+</tbody>
+</table></div>
 <h3 id="manifest-llm-proxy">Manifest: LLM proxy<a class="anchor" href="#manifest-llm-proxy" title="Permanent link">#</a></h3>
 <div class="table-wrap"><table>
 <thead>
@@ -878,67 +957,6 @@ helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.17
 <td>string</td>
 <td><code>""</code></td>
 <td><code>OPENAI_OAUTH_CLIENT_ID</code></td>
-</tr>
-</tbody>
-</table></div>
-<h3 id="manifest-observability">Manifest: observability<a class="anchor" href="#manifest-observability" title="Permanent link">#</a></h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>manifest.modelDeprecations.disabled</td>
-<td>bool</td>
-<td><code>false</code></td>
-<td>Disable the fetch of the public model deprecation catalogue (<code>MODEL_DEPRECATIONS_DISABLED</code>). At boot and about once a day the gateway reads one JSON file with a plain GET that carries nothing about this install, and uses it to tag deprecated models in the dashboard and to list the ones a harness still routes to in the notification bell. Disabled, no request is made and those tags and notifications never appear. Like <code>updateCheck.disabled</code>, this is the setting an air-gapped cluster needs.</td>
-</tr>
-<tr>
-<td>manifest.modelDeprecations.url</td>
-<td>string</td>
-<td><code>""</code></td>
-<td>Read the catalogue from this URL instead of the upstream default <code>https://manifest.build/models/catalog.json</code> (<code>MODEL_DEPRECATIONS_URL</code>), for example from a mirror inside the cluster. Empty keeps the default.</td>
-</tr>
-<tr>
-<td>manifest.sentry.dsn</td>
-<td>string</td>
-<td><code>""</code></td>
-<td>Sentry DSN (<code>SENTRY_DSN</code>). Sentry stays completely uninitialised while this is empty. Error capture only — no tracing, request bodies, headers or user data.</td>
-</tr>
-<tr>
-<td>manifest.sentry.environment</td>
-<td>string</td>
-<td><code>""</code></td>
-<td>Environment tag (<code>SENTRY_ENVIRONMENT</code>).</td>
-</tr>
-<tr>
-<td>manifest.sentry.release</td>
-<td>string</td>
-<td><code>""</code></td>
-<td>Release tag (<code>SENTRY_RELEASE</code>).</td>
-</tr>
-<tr>
-<td>manifest.telemetry.disabled</td>
-<td>bool</td>
-<td><code>false</code></td>
-<td>Disable the anonymous usage report the upstream sends once per 24h (<code>MANIFEST_TELEMETRY_DISABLED</code>). Aggregates only: no prompts, no message contents, no API keys. An install that has not reported yet sends its first report about a minute after it starts, so set this on the first install if no report should ever leave the cluster.</td>
-</tr>
-<tr>
-<td>manifest.telemetry.endpoint</td>
-<td>string</td>
-<td><code>""</code></td>
-<td>Send the report to your own collector instead (<code>TELEMETRY_ENDPOINT</code>).</td>
-</tr>
-<tr>
-<td>manifest.updateCheck.disabled</td>
-<td>bool</td>
-<td><code>false</code></td>
-<td>Disable the daily call to the GitHub releases API that backs the dashboard's "new version available" badge (<code>MANIFEST_UPDATE_CHECK_DISABLED</code>). Deliberately separate from <code>telemetry</code>: that one stops the report about this install, this one stops the outbound call itself, which is what an air-gapped cluster needs.</td>
 </tr>
 </tbody>
 </table></div>
@@ -1350,7 +1368,7 @@ spec:
   source:
     repoURL: https://rgielen.github.io/charts
     chart: manifest-llm-gateway
-    targetRevision: 2.17.0
+    targetRevision: 2.18.0
     helm:
       valuesObject:
         manifest:
@@ -1600,6 +1618,14 @@ in the left column.</p>
 <td><code>manifest.modelDeprecations.disabled</code>, <code>.url</code></td>
 </tr>
 <tr>
+<td><code>AUTOFIX_GLOBAL_ENABLED</code></td>
+<td><code>manifest.autofix.disabled</code> (inverted)</td>
+</tr>
+<tr>
+<td><code>MODELPARAMS_API_DISABLED</code>, <code>MODELPARAMS_API_URL</code></td>
+<td><code>manifest.modelParams.disabled</code>, <code>.url</code></td>
+</tr>
+<tr>
 <td><code>SEED_DATA</code>, <code>NODE_ENV</code></td>
 <td>fixed, as in the upstream compose file</td>
 </tr>
@@ -1667,6 +1693,42 @@ in the left column.</p>
 <td>Billing and marketing for the hosted service.</td>
 </tr>
 <tr>
+<td><code>FRAME_ANCESTORS</code></td>
+<td>Sites that may show the dashboard in a frame, as comma-separated origins. None by default, which is the protection against clickjacking; few installs have a reason to change it.</td>
+</tr>
+<tr>
+<td><code>DATABASE_UNPOOLED_URL</code></td>
+<td>A second name for a direct database connection, read only when <code>MIGRATION_DATABASE_URL</code> is unset. <code>manifest.database.migrationUrl</code> sets that one.</td>
+</tr>
+<tr>
+<td><code>BACKFILL_BATCH_SIZE</code>, <code>BACKFILL_THROTTLE_MS</code>, <code>BACKFILL_LOCK_TIMEOUT_MS</code>, <code>BACKFILL_STATEMENT_TIMEOUT_MS</code>, <code>BACKFILL_MAX_RETRIES</code>, <code>BACKFILL_RETRY_BACKOFF_MS</code></td>
+<td>Tune a maintenance command that is run by hand. The server never reads them.</td>
+</tr>
+<tr>
+<td><code>AUTOFIX_REPORT_ALL_4XX</code></td>
+<td>Sends more failed requests to the Autofix service than the ones it repairs, for keys that have Autofix on. Off by default, and better left off.</td>
+</tr>
+<tr>
+<td><code>AUTOFIX_HEALING_API_KEY</code>, <code>AUTOFIX_REPAIRABLE_STATUSES</code>, <code>AUTOFIX_TIMEOUT_MS</code></td>
+<td>The first is how the hosted service authenticates; a self-hosted install uses its anonymous install ID. The other two tune which errors are sent and how long to wait, and the defaults match what the service supports.</td>
+</tr>
+<tr>
+<td><code>DISCOVERY_ENDPOINT</code></td>
+<td>Where the answers to the dashboard's onboarding survey go. Nothing is sent unless somebody fills the survey in.</td>
+</tr>
+<tr>
+<td><code>KIRO_START_URL</code>, <code>KIRO_OIDC_REGION</code>, <code>KIRO_OAUTH_SCOPES</code></td>
+<td>Override the sign-in to the Kiro provider in case AWS changes it. The defaults cover every Kiro sign-in method.</td>
+</tr>
+<tr>
+<td><code>KUBERNETES_SERVICE_HOST</code></td>
+<td>Set by Kubernetes itself in every pod.</td>
+</tr>
+<tr>
+<td><code>WINGMAN_PORT</code>, <code>SKIP_SSRF_VALIDATION</code></td>
+<td>Development and tests only; without effect under <code>NODE_ENV=production</code>.</td>
+</tr>
+<tr>
 <td><code>HOST_BIND_ADDRESS</code>, <code>HOST_PORT</code>, <code>MANIFEST_VERSION</code>, <code>POSTGRES_PASSWORD</code></td>
 <td>Compose-specific. Their Kubernetes equivalents are <code>service</code>, <code>ingress</code>, <code>image.tag</code> and your database's own configuration.</td>
 </tr>
@@ -1706,6 +1768,13 @@ re-released with different content.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.18.0"><code>2.18.0</code></a></td>
+<td><code>6.36.5</code></td>
+<td>2026-12-31</td>
+<td><a href="https://github.com/rgielen/charts/releases/download/manifest-llm-gateway-2.18.0/manifest-llm-gateway-2.18.0.tgz"><code>.tgz</code></a></td>
+<td><code>b3dc707d098e41e4748…</code></td>
+</tr>
 <tr>
 <td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.17.0"><code>2.17.0</code></a></td>
 <td><code>6.36.5</code></td>
