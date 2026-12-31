@@ -39,15 +39,18 @@ alone. An upstream release that adds a variable in a service file, and touches n
 those files, comes back `clean` and merges unattended. 6.26.1 was caught only because the
 upstream also edited both `.env.example` files. Closing this means having the drift check
 compare the env-read set at both commits and answer `review` when it grows. That changes
-what gets merged unattended, so it needs a decision first. Separately, the first scan
-listed 16 such settings for `manifest-llm-gateway` that nobody has classified yet;
-`TRUST_PROXY` and `DATABASE_UNPOOLED_URL` are the operational ones.
+what gets merged unattended, so it needs a decision first. Separately, 15
+settings of `manifest-llm-gateway` are still in neither README table (audit of 6.36.5,
+2026-12-31). `TRUST_PROXY`, `MANIFEST_MIGRATION_FORCE` and `CORS_ORIGIN` were settled that
+day. Since 6.36 the upstream documents `AUTOFIX_GLOBAL_ENABLED`, `MODELPARAMS_API_DISABLED`,
+`MODELPARAMS_API_URL` and `FRAME_ANCESTORS` in its own `.env.example`; the two `MODELPARAMS_*`
+matter to an air-gapped cluster. `DATABASE_UNPOOLED_URL` is the other operational one.
 
 **6. `upstream-sync` keeps one branch per chart; not yet seen doing it for real.** It used
 to open a new `upstream/<chart>-<tag>` pull request every night one was held, all cut from
 the same `main` and computing the same `version`, so only the first merged would have
-shipped. That happened five times between 2026-09-28 and 2026-12-24 (last: #96 to #99, with
-#99 merged as 2.16.0). The branch is now `upstream/<chart>`, recut in place when the
+shipped. That happened six times between 2026-09-28 and 2026-12-31 (last: #103 to #105, while
+the fix sat unmerged in #100). Since #100 landed on 2026-12-31 the branch is `upstream/<chart>`, recut in place when the
 upstream or the chart on `main` moves, and left alone once somebody else commits to it. The
 workflow step was run against a throwaway repository with a stubbed `gh`, through every
 state; GitHub itself has not moved a pull request yet. **To close this:** the next time a

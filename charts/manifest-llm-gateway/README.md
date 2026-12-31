@@ -1,6 +1,6 @@
 # manifest-llm-gateway
 
-![Version: 2.16.1](https://img.shields.io/badge/Version-2.16.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.35.3](https://img.shields.io/badge/AppVersion-6.35.3-informational?style=flat-square)
+![Version: 2.17.0](https://img.shields.io/badge/Version-2.17.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.36.5](https://img.shields.io/badge/AppVersion-6.36.5-informational?style=flat-square)
 
 Manifest, the self-hosted LLM gateway, proxy and dashboard.
 
@@ -41,13 +41,13 @@ From the Helm repository:
 ```bash
 helm repo add rgielen https://rgielen.github.io/charts
 helm repo update
-helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.16.1
+helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.17.0
 ```
 
 Or directly from the OCI registry:
 
 ```bash
-helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.16.1
+helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.17.0
 ```
 
 ## Source Code
@@ -368,6 +368,23 @@ Streaming responses need a generous read timeout on the ingress controller. The 
 differs per controller — for ingress-nginx it is
 `nginx.ingress.kubernetes.io/proxy-read-timeout`, for Traefik it is a `ServersTransport`.
 
+### Proxies on public addresses
+
+The upstream believes `X-Forwarded-For` only when it comes from a loopback, link-local or
+private address. An ingress controller inside the cluster is one, so the usual install needs
+nothing. If the proxy that connects to the pod has a public address, every client appears
+under that one address and shares its per-IP rate limit. Name the proxy through `extraEnv`,
+as a number of hops or a comma-separated list of addresses:
+
+```yaml
+extraEnv:
+  - name: TRUST_PROXY
+    value: "203.0.113.10"
+```
+
+Do not set it to `true`: that trusts the header from anyone, and a client can then pick the
+address it is limited by.
+
 ### More than one host
 
 `ingress.hosts` takes a list, but `publicUrl` is one origin, and Better Auth pins both the
@@ -532,8 +549,21 @@ watches the image, bumps `appVersion` and the chart `version` together, and open
 request that merges itself once the chart still lints and installs.
 
 Because a rollout restarts the single pod, an upgrade is a short outage on a single-node
-cluster. Migrations run on boot; take a database backup first for anything that changes the
-upstream major version.
+cluster. Migrations run in the hook Job before the new pod starts; take a database backup
+first for anything that changes the upstream major version.
+
+**If the migration Job fails asking for `MANIFEST_MIGRATION_FORCE=1`**, it found rows that
+belong to users without a tenant and stopped rather than drop them. Setting the variable
+**deletes** those users' provider connections, stored keys included, along with their custom
+providers, email settings and dashboard API keys. Look at the rows the error names and back
+up the database first. Then add it to `extraEnv`, which reaches the Job as well as the pod,
+run the upgrade, and remove it again:
+
+```yaml
+extraEnv:
+  - name: MANIFEST_MIGRATION_FORCE
+    value: "1"
+```
 
 ## Use from ArgoCD
 
@@ -550,7 +580,7 @@ spec:
   source:
     repoURL: https://rgielen.github.io/charts
     chart: manifest-llm-gateway
-    targetRevision: 2.16.1
+    targetRevision: 2.17.0
     helm:
       valuesObject:
         manifest:
@@ -650,7 +680,10 @@ The upstream reads these and this chart does not expose them. They are decisions
 | `CRM_METRICS_SECRET` | Guards `/api/v1/internal/crm-metrics`, the feed the hosted service's outreach CRM polls. Cloud-only, and the upstream counts anything shorter than 32 characters as unset, so leaving it empty keeps the route shut — which is what you want from an endpoint that exports user email addresses across tenants. |
 | `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `NOTIFICATION_FROM_EMAIL` | Legacy fallbacks superseded by the `EMAIL_*` settings above. Modelling both invites a configuration that contradicts itself. |
 | `BIND_ADDRESS`, `NODE_ENV` | Already set inside the image. Overriding them only adds a way to break the deployment. |
-| `CORS_ORIGIN`, `FRONTEND_PORT`, `MANIFEST_FRONTEND_DIR`, `MANIFEST_EMBEDDED` | Development-only; inert in a production image. |
+| `TRUST_PROXY` | Only needed when the proxy in front of the pod has a public address, see [Proxies on public addresses](#proxies-on-public-addresses). The default already trusts private ones, which covers an in-cluster ingress. |
+| `MANIFEST_MIGRATION_FORCE` | A one-off answer to a stopped upgrade that deletes data, see [Upgrading](#upgrading). A values key would invite leaving it switched on. |
+| `CORS_ORIGIN` | In production it only names one more origin that is trusted for sign-in; it does not open the API to other sites. `manifest.authAllowedHosts` does the same for any number of hosts. |
+| `FRONTEND_PORT`, `MANIFEST_FRONTEND_DIR`, `MANIFEST_EMBEDDED` | Development-only; inert in a production image. |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, `PLAN_LIMIT_FREE_REQUESTS`, `PLAN_LIMIT_PRO_REQUESTS`, `PLAN_REQUEST_QUOTA_RESET_AT`, `ANNOUNCE_APP_URL`, `DOCTOR_TUTORIAL_URL` | Billing and marketing for the hosted service. |
 | `HOST_BIND_ADDRESS`, `HOST_PORT`, `MANIFEST_VERSION`, `POSTGRES_PASSWORD` | Compose-specific. Their Kubernetes equivalents are `service`, `ingress`, `image.tag` and your database's own configuration. |
 
