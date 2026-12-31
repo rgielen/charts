@@ -1,7 +1,8 @@
 # Calibration
 
-What this chart is built on, what the drift being hunted actually looks like, and
-how to tell a real gap from noise. Read before judging a candidate.
+What a chart is built on, what the drift being hunted actually looks like, and how
+to tell a real gap from noise. Read before judging a candidate. Everything here is
+about `manifest-llm-gateway` unless a heading names another chart.
 
 ## The chart's load-bearing assumptions about the image
 

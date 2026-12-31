@@ -23,6 +23,12 @@ scanned at both commits for environment variables it did not read before:
 
     charts.rgielen.de/upstream-source-roots: packages/backend/src
 
+A root is a directory or a single file. An upstream that hands variable names to
+its own helpers can declare the prefix they share; every quoted name carrying it
+then counts as read:
+
+    charts.rgielen.de/upstream-env-prefix: EXAMPLE_
+
 Verdicts:
   clean   nothing watched changed and the code reads no new variable; safe to
           merge unattended
@@ -50,11 +56,10 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from upstream_sync import read_chart  # noqa: E402
+from upstream_sync import SOURCE_LABEL, read_chart  # noqa: E402
 
 ANNOTATION_WATCH_PATHS = "charts.rgielen.de/upstream-watch-paths"
 REVISION_LABEL = "org.opencontainers.image.revision"
-SOURCE_LABEL = "org.opencontainers.image.source"
 
 # The directories whose code runs in the image. Scanning the whole repository
 # instead would mix in the frontend's build-time variables and CI scripts, none
@@ -62,10 +67,19 @@ SOURCE_LABEL = "org.opencontainers.image.source"
 # checked" for the same reason as above.
 ANNOTATION_SOURCE_ROOTS = "charts.rgielen.de/upstream-source-roots"
 
+# Optional. No list of call shapes covers `pick("issuer", "APP_OIDC_ISSUER")` or a
+# loop over a tuple of names, but a project that namespaces its variables can be
+# searched for the namespace.
+ANNOTATION_ENV_PREFIX = "charts.rgielen.de/upstream-env-prefix"
+
 ENV_NAME = r"[A-Z][A-Z0-9_]{2,}"
 
-SOURCE_SUFFIXES = (".ts", ".js", ".mjs", ".cjs")
-TEST_PATH = re.compile(r"\.(spec|test|e2e-spec)\.[cm]?[jt]s$|/(__tests__|test|tests|e2e)/")
+SOURCE_SUFFIXES = (".ts", ".js", ".mjs", ".cjs", ".py")
+TEST_PATH = re.compile(
+    r"\.(spec|test|e2e-spec)\.[cm]?[jt]s$"
+    r"|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$"
+    r"|(^|/)(__tests__|test|tests|e2e)/"
+)
 
 
 class Unknown(Exception):
@@ -137,21 +151,27 @@ def added_files(repo: str, base: str, head: str, prefix: str, token: str | None)
     )
 
 
-def env_reads(text: str) -> set[str]:
-    """The three shapes the upstream reads a variable in.
+def env_reads(text: str, prefix: str = "") -> set[str]:
+    """Every environment variable a source file reads.
 
-    `process.env.NAME`, `env['NAME']`, and Nest's `config.get('NAME')`, which
+    In TypeScript: `process.env.NAME`, `env['NAME']`, and Nest's `config.get('NAME')`, which
     falls through to the environment for any key the config module does not
     define. Its own keys are namespaced and lowercase (`app.port`), so the
     uppercase pattern does not pick them up.
+
+    In Python: `os.getenv('NAME')`, `os.environ.get('NAME')` and
+    `os.environ['NAME']`. With a `prefix`, any quoted name starting with it.
     """
     names = set(re.findall(rf"env\[['\"]({ENV_NAME})['\"]\]", text))
     names |= set(re.findall(rf"process\.env\.({ENV_NAME})\b", text))
     names |= set(re.findall(rf"[cC]onfig(?:Service)?\s*\.get(?:<[^>()]*>)?\(\s*['\"]({ENV_NAME})['\"]", text))
+    names |= set(re.findall(rf"\b(?:getenv\(|environ(?:\.get\(|\[))\s*['\"]({ENV_NAME})['\"]", text))
+    if prefix:
+        names |= set(re.findall(rf"['\"]({re.escape(prefix)}[A-Z0-9_]+)['\"]", text))
     return names
 
 
-def source_env(repo: str, commit: str, roots: list[str]) -> dict[str, list[str]]:
+def source_env(repo: str, commit: str, roots: list[str], prefix: str = "") -> dict[str, list[str]]:
     """Every environment variable read under `roots`, with the files reading it.
 
     One tarball rather than a file at a time: the tree has thousands of files,
@@ -169,7 +189,8 @@ def source_env(repo: str, commit: str, roots: list[str]) -> dict[str, list[str]]
     except OSError as err:
         raise Unknown(f"GET {url} failed: {err}") from err
 
-    prefixes = tuple(root.strip("/") + "/" for root in roots)
+    files = {root.strip("/") for root in roots}
+    directories = tuple(f"{root}/" for root in files)
     found: dict[str, set[str]] = {}
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         for member in tar:
@@ -177,14 +198,14 @@ def source_env(repo: str, commit: str, roots: list[str]) -> dict[str, list[str]]
             path = member.name.split("/", 1)[-1]
             if not (
                 member.isfile()
-                and path.startswith(prefixes)
+                and (path in files or path.startswith(directories))
                 and path.endswith(SOURCE_SUFFIXES)
                 and "/node_modules/" not in path
                 and not TEST_PATH.search(path)
             ):
                 continue
             text = tar.extractfile(member).read().decode("utf-8", errors="replace")
-            for name in env_reads(text):
+            for name in env_reads(text, prefix):
                 found.setdefault(name, set()).add(path)
     return {name: sorted(paths) for name, paths in found.items()}
 
@@ -295,11 +316,12 @@ def report(chart_dir: Path, from_version: str, to_version: str) -> dict:
 
     lines.append("")
     roots = [p.strip() for p in chart.get(ANNOTATION_SOURCE_ROOTS, "").split(",") if p.strip()]
+    prefix = chart.get(ANNOTATION_ENV_PREFIX, "")
     try:
         if not roots:
             raise Unknown(f"{chart_dir.name} has no {ANNOTATION_SOURCE_ROOTS} annotation")
-        old_reads = source_env(repo, old_commit, roots)
-        new_reads = source_env(repo, new_commit, roots)
+        old_reads = source_env(repo, old_commit, roots, prefix)
+        new_reads = source_env(repo, new_commit, roots, prefix)
         # Moved or renamed roots scan as an empty tree, which would otherwise
         # read as "no new settings" from then on.
         for commit, found in ((old_commit, old_reads), (new_commit, new_reads)):

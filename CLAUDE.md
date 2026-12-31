@@ -189,7 +189,10 @@ not merge: whether the new version suits the chart is a judgement call.
 
 A chart whose `appVersion` follows a container image carries five `Chart.yaml`
 annotations (`charts.rgielen.de/upstream-image`, `-tag-pattern`, `-releases`,
-`-watch-paths`, `-source-roots`). `upstream-sync.yaml` watches the image nightly, bumps `appVersion` **and**
+`-watch-paths`, `-source-roots`). Two more are optional: `-stable-ref` drops image tags
+without a matching git ref, for an upstream whose image tags do not name their release
+channel, and `-env-prefix` widens the code scan below to every quoted name with that prefix,
+for an upstream that reads variables through its own helpers. `upstream-sync.yaml` watches the image nightly, bumps `appVersion` **and**
 `version` together, regenerates the README, opens a pull request, merges it only when
 the bump is not a major one **and** the drift check is clean, and then **starts the release
 itself**. That coupled bump is precisely what Renovate cannot do, which is why
