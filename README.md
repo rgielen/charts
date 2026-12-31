@@ -16,6 +16,7 @@ repository index on each release, so it cannot fall behind.
 
 | Chart | Description |
 | ----- | ----------- |
+| [hermes-webui](charts/hermes-webui) | [Hermes WebUI](https://github.com/nesquena/hermes-webui), the self-hosted browser interface for the Hermes Agent |
 | [manifest-llm-gateway](charts/manifest-llm-gateway) | [Manifest](https://manifest.build), the self-hosted LLM gateway, proxy and dashboard |
 
 No version column on purpose: charts are released independently and often

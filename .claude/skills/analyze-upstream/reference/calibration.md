@@ -92,3 +92,21 @@ Do not propose these back. They were decided, with reasons:
   `manifest.recordings.storage`, `manifest.mode`.
 - The mapping table in `README.md.gotmpl` is the chart's claim to be complete;
   every environment variable is spelled out in full so the audit can check it.
+
+## hermes-webui
+
+What the chart relies on, beyond its entry in `IMAGE_CONTRACTS`. All of it is in
+`docker_init.bash`, which is why that file is a watch path:
+
+| Assumption | Where the chart depends on it | If it breaks |
+| --- | --- | --- |
+| The entrypoint skips seeding `/app` when `/app/server.py` exists | the `seed-app` init container | Its `cp -a` fails on the root-owned volume, and the pod never starts |
+| `WANTED_UID` and `WANTED_GID` are compared with the running user | `plainEnv` derives them from `podSecurityContext` | Any UID but 1024 stops working |
+| The server runs as `python server.py` | the `preStop` hook finds the process by that command line | Pods sit out their whole grace period and are killed |
+| `/health` answers without a login | all three probes and the Helm test | The rollout never becomes ready |
+| `HERMES_WEBUI_SHUTDOWN_DRAIN_SECONDS` bounds the drain | the grace period is computed from it | Running chats are cut off |
+
+About 120 variables are read and not modelled, on purpose: the chart models what a
+cluster operator has to touch, and `extraEnv` reaches the rest. `--audit` lists them
+all; only names touching login, proxy trust, storage paths, ports or shutdown are
+candidates. For a version bump, look at the names the drift check calls new.

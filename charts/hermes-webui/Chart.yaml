@@ -1,0 +1,51 @@
+apiVersion: v2
+name: hermes-webui
+description: Hermes WebUI, the self-hosted browser interface for the Hermes Agent.
+type: application
+
+# The chart's own version. Bumped on every change to this directory.
+version: 1.0.0
+# The packaged upstream version. Quoted so a two-segment tag stays a string.
+appVersion: "0.52.797"
+
+keywords:
+  - llm
+  - agent
+  - hermes
+  - chat
+  - ai
+
+home: https://github.com/nesquena/hermes-webui
+icon: https://raw.githubusercontent.com/nesquena/hermes-webui/master/static/favicon-512.png
+sources:
+  - https://github.com/nesquena/hermes-webui
+  - https://github.com/rgielen/charts
+
+maintainers:
+  - name: rgielen
+    url: https://github.com/rgielen
+
+annotations:
+  # Read by .github/workflows/upstream-sync.yaml. It watches the image for new
+  # tags matching the pattern and opens a pull request that bumps appVersion and
+  # this chart's version together -- the bump Renovate cannot do on its own.
+  charts.rgielen.de/upstream-image: ghcr.io/nesquena/hermes-webui
+  charts.rgielen.de/upstream-tag-pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+  # The upstream releases a stable and an experimental channel, tagged `v*` and
+  # `exp-v*` in git, and publishes both as a bare X.Y.Z image tag. Only the git
+  # tag tells them apart, so a version without one is not a candidate.
+  charts.rgielen.de/upstream-stable-ref: refs/tags/v{version}
+  charts.rgielen.de/upstream-releases: https://github.com/nesquena/hermes-webui/releases/tag/v{version}
+  # Files chart_audit.py reads to learn what the upstream documents as its
+  # configuration. `.env.example` is the closest thing to a list there is.
+  charts.rgielen.de/upstream-config-sources: .env.example
+  # The code that runs in the image, scanned for the variables it reads.
+  charts.rgielen.de/upstream-source-roots: api,server.py,bootstrap.py,managed_agent_startup.py,startup_memory_limits.py
+  # Many of those names are passed to helpers or listed in tuples, where no
+  # pattern for os.getenv finds them.
+  charts.rgielen.de/upstream-env-prefix: HERMES_
+  # What the deployment depends on: the image, its entrypoint, what it installs
+  # at start, and how the upstream wires it. The application's own sources
+  # change with almost every release and would hold every update; the scan above
+  # covers what matters in them.
+  charts.rgielen.de/upstream-watch-paths: Dockerfile,docker_init.bash,requirements.txt,docker-compose.yml

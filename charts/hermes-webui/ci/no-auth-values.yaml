@@ -1,0 +1,5 @@
+# The chart's defaults as they are: both volumes claimed from kind's local-path
+# provisioner, and no login. That is allowed because nothing outside the cluster
+# can reach the Service -- the other side of the check that refuses to render an
+# Ingress without a login.
+webui: {}

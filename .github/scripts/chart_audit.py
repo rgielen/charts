@@ -69,6 +69,18 @@ IMAGE_CONTRACTS: dict[str, dict] = {
         "required_files": ["app/packages/backend/dist/database/migrate.js"],
         "shell": False,
     },
+    "hermes-webui": {
+        # The chart overrides it with a non-root UID. Should the upstream switch
+        # to one of its own, the default UID is worth another look.
+        "user": "root",
+        "user_check": "still starts as the user the chart overrides",
+        "port": 8787,
+        "command": "hermeswebui_init.bash",
+        "command_check": "still starts through the entrypoint the chart prepares for",
+        # The init container copies /apptoo; the preStop hook runs python3.
+        "required_files": ["apptoo/server.py", "usr/local/bin/python3"],
+        "shell": True,
+    },
 }
 
 def emitted_env(helpers: str) -> set[str]:

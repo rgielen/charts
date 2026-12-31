@@ -1,6 +1,6 @@
 ---
 name: hermes-webui-chart-deferred
-description: "WANTED, not built: a chart for nesquena/hermes-webui; Phase 0 measured 2026-12-31, plan and results in .claude/plans/hermes-webui.md, tracked in issue #41"
+description: "BUILT 2026-12-31, release pending: charts/hermes-webui; plan and measurements in .claude/plans/hermes-webui.md, tracked in issue #41"
 metadata:
   type: project
 ---
@@ -31,17 +31,16 @@ past this one upstream:
   split — image contract in `-watch-paths`, what the app reads in `-config-sources` — is
   the general rule, see [[upstream-drift-layer-2-planned]].
 
-**Picked up again 2026-12-31**, when the user decided to build it. Phase 0 is measured and
-written into the plan. What shapes the chart: `/app` needs a non-root init container to seed
-it, a `preStop` hook has to signal the server because PID 1 swallows SIGTERM, and every pod
-start needs PyPI. The stable channel is alive again (`0.52.797`).
+**Built 2026-12-31** on the user's decision, with an init container that seeds `/app` and a
+claim of its own for `/workspace`. The stable channel is alive again (`0.52.797`). Both ways
+of connecting an agent in the README were tried in kind, up to the missing LLM key.
 
 **Why:** the analysis cost a full session and none of it is derivable from this repository,
 because the subject lives entirely in someone else's repository and registry. Without this
 note a later session starts by re-discovering the channel trap.
 
-**How to apply:** read `.claude/plans/hermes-webui.md` before doing anything on this topic,
-and start from its Phase 0 results. Delete this
-memory when the chart ships or when issue #41 is closed as wontfix. Related:
-[[charts-start-at-1-0-0]], [[never-generate-secrets-in-charts]],
-[[local-chart-toolchain-missing]], [[helm-docs-template-concatenation]].
+**How to apply:** once 1.0.0 is published, check the GHCR package is public, close issue #41,
+and reduce this note to the two general findings. Whether k3s-nuc or k3s-ze should run it has
+not been decided; ask. Related: [[charts-start-at-1-0-0]],
+[[never-generate-secrets-in-charts]], [[local-chart-toolchain-missing]],
+[[helm-docs-template-concatenation]].

@@ -1,0 +1,71 @@
+# Exercises what `helm template` alone does not prove: a user other than the
+# image's own, which the entrypoint only accepts when it is told; a port other
+# than the default; an Ingress; every login and proxy setting reaching the
+# application.
+image:
+  pullPolicy: IfNotPresent
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 2000
+  runAsGroup: 2000
+  fsGroup: 2000
+  seccompProfile:
+    type: RuntimeDefault
+service:
+  port: 80
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: hermes.ci.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: hermes-ci-tls
+      hosts:
+        - hermes.ci.example.com
+persistence:
+  home:
+    size: 1Gi
+  workspace:
+    size: 1Gi
+webui:
+  port: 9797
+  hermesHome: /srv/hermes
+  workspace: /srv/work
+  shutdownDrainSeconds: 5
+  auth:
+    password: ci-only-password
+    sessionTtlSeconds: 2592000
+    cookieName: hermes_ci
+    secureCookie: true
+    # Nobody logs in here, so the provider is never contacted.
+    oidc:
+      issuer: https://id.ci.example.com
+      clientId: hermes-webui
+      clientSecret: ci-only-client-secret
+      allowClaim: groups
+      allowValues:
+        - hermes users
+        - admins
+      scopes:
+        - openid
+        - groups
+  proxy:
+    trustForwardedFor: true
+    trustForwardedProto: true
+    trustedProxyCidrs:
+      - 10.244.0.0/16
+    loginRateLimitPerClient: true
+    allowedOrigins:
+      - https://hermes.ci.example.com
+    sseChunked: true
+  gateway:
+    url: http://hermes-agent.invalid:8642
+    apiKey: ci-only-gateway-key
+    chat: true
+    useRunsApi: true
+extraEnv:
+  - name: HERMES_WEBUI_SKIP_ONBOARDING
+    value: "1"

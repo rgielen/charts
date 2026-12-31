@@ -1,0 +1,57 @@
+{{ .Chart.Name }} {{ .Chart.AppVersion }} has been deployed as release {{ .Release.Name }}.
+
+1. Open the WebUI:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+     http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else if .Values.httpRoute.enabled }}
+{{- range .Values.httpRoute.hostnames }}
+     https://{{ . }}
+{{- end }}
+{{- else }}
+     kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "hermes-webui.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+     http://127.0.0.1:{{ .Values.service.port }}
+{{- end }}
+
+   Every start installs the Python dependencies from PyPI first, so the pod
+   needs a few seconds and access to pypi.org and files.pythonhosted.org.
+
+{{- if .Values.webui.gateway.url }}
+
+2. The WebUI uses the Hermes gateway at {{ .Values.webui.gateway.url }}
+{{- if .Values.webui.gateway.chat }}
+   for its status and for chats.
+{{- else }}
+   for its status only. Set webui.gateway.chat=true to send chats there as well.
+{{- end }}
+{{- else }}
+
+2. This chart does not deploy the Hermes Agent, and without one the WebUI cannot
+   answer chats. The chart README shows both ways to connect one.
+{{- end }}
+
+{{- if not (include "hermes-webui.hasAuth" .) }}
+
+WARNING: no login is configured. Everyone who can reach the Service inside the
+cluster can run commands and read and write files in this pod. Set
+webui.auth.password, webui.auth.existingSecret or webui.auth.oidc.
+{{- end }}
+
+{{- if and (or .Values.ingress.tls .Values.httpRoute.enabled) (kindIs "string" .Values.webui.auth.secureCookie) (not .Values.webui.proxy.trustForwardedProto) }}
+
+NOTE: TLS ends in front of the WebUI, which therefore sees plain http and sends
+its session cookie without the Secure flag{{ if .Values.webui.auth.oidc.issuer }}, and builds an http:// OIDC redirect URI{{ end }}.
+Set webui.auth.secureCookie=true.
+{{- end }}
+
+{{- if not .Values.persistence.home.enabled }}
+
+WARNING: persistence.home.enabled=false. Settings, sessions and stored
+credentials are gone with every restart of the pod.
+{{- end }}
+{{- if not .Values.persistence.workspace.enabled }}
+
+NOTE: persistence.workspace.enabled=false. Files in {{ .Values.webui.workspace }} are gone with
+every restart of the pod.
+{{- end }}

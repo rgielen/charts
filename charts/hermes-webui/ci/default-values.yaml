@@ -1,0 +1,9 @@
+# The smallest install worth running: a login, and nothing kept.
+webui:
+  auth:
+    password: ci-only-password
+persistence:
+  home:
+    enabled: false
+  workspace:
+    enabled: false

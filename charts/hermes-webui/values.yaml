@@ -1,0 +1,424 @@
+# Every key below carries a comment, and those comments are the published
+# documentation. Where a key maps onto an upstream environment variable, the
+# comment names it -- the upstream reference is
+# https://github.com/nesquena/hermes-webui/blob/master/.env.example
+#
+# Values left empty are not passed to the container at all, so what the WebUI
+# reads from its own config.yaml stays in effect.
+
+# -- Image to deploy. The upstream publishes linux/amd64 and linux/arm64.
+# @section -- Image
+image:
+  # -- Image repository.
+  # @section -- Image
+  repository: ghcr.io/nesquena/hermes-webui
+  # -- Image tag. The bare version tags mix the upstream's stable and
+  # experimental releases; the chart's `appVersion` is always a stable one.
+  # @default -- the chart's `appVersion`
+  # @section -- Image
+  tag: ""
+  # -- Image pull policy.
+  # @section -- Image
+  pullPolicy: IfNotPresent
+
+# -- Secrets used to pull the image from a private registry.
+# @section -- Image
+imagePullSecrets: []
+
+# -- Overrides the chart name used in resource names.
+# @section -- Workload
+nameOverride: ""
+
+# -- Overrides the full name of the generated resources.
+# @section -- Workload
+fullnameOverride: ""
+
+# -- Resource requests and limits, also used for the init container that copies
+# the application. Sized for the WebUI alone. An agent running inside the pod
+# needs considerably more memory.
+# @section -- Workload
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+# -- Temporary volumes the read-only root filesystem makes necessary. They start
+# empty with every pod. Going over a limit evicts the pod.
+# @section -- Workload
+scratch:
+  app:
+    # -- Limit for `/app`: the application and its virtual environment, about
+    # 100 MiB. An agent installed into it takes several times that.
+    # @section -- Workload
+    sizeLimit: 1Gi
+  uvCache:
+    # -- Limit for `/uv_cache`, the download cache of the package installer,
+    # about 75 MiB.
+    # @section -- Workload
+    sizeLimit: 1Gi
+  tmp:
+    # -- Limit for `/tmp`.
+    # @section -- Workload
+    sizeLimit: 512Mi
+
+# -- Service account used by the pod.
+# @section -- Workload
+serviceAccount:
+  # -- Create a service account for the pod.
+  # @section -- Workload
+  create: true
+  # -- Annotations added to the service account.
+  # @section -- Workload
+  annotations: {}
+  # -- Name of the service account; empty derives it from the release name.
+  # @section -- Workload
+  name: ""
+  # -- Mount an API token into the pod. The WebUI does not call the Kubernetes
+  # API, and whoever can use the WebUI could read the token.
+  # @section -- Workload
+  automountServiceAccountToken: false
+
+# -- Annotations added to the pod.
+# @section -- Workload
+podAnnotations: {}
+
+# -- Labels added to the pod.
+# @section -- Workload
+podLabels: {}
+
+# -- Pod security context. `runAsUser` and `runAsGroup` are also passed on as
+# `WANTED_UID` and `WANTED_GID`, because the image's entrypoint exits when they
+# differ from the user it runs as. 1024 is the user the image is built with. For
+# an existing volume, use the IDs that own its files.
+# @section -- Workload
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1024
+  runAsGroup: 1024
+  fsGroup: 1024
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container security context, also used for the init container that copies
+# the application.
+# @section -- Workload
+containerSecurityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# -- Node selector for the pod.
+# @section -- Workload
+nodeSelector: {}
+
+# -- Tolerations for the pod.
+# @section -- Workload
+tolerations: []
+
+# -- Affinity rules for the pod.
+# @section -- Workload
+affinity: {}
+
+# -- Priority class of the pod.
+# @section -- Workload
+priorityClassName: ""
+
+# -- Startup probe. The pod installs its Python dependencies before it listens,
+# which takes about ten seconds on a fast connection; this allows five minutes.
+# @section -- Workload
+startupProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+
+# -- Readiness probe. `/health` needs no login.
+# @section -- Workload
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# -- Liveness probe.
+# @section -- Workload
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 30
+  timeoutSeconds: 8
+  failureThreshold: 3
+
+# -- Service in front of the WebUI.
+# @section -- Networking
+service:
+  # -- Service type. Anything but `ClusterIP` needs a login to be configured.
+  # @section -- Networking
+  type: ClusterIP
+  # -- Service port.
+  # @section -- Networking
+  port: 8787
+  # -- Annotations added to the Service.
+  # @section -- Networking
+  annotations: {}
+
+# -- Ingress for the WebUI. Needs a login to be configured.
+# @section -- Networking
+ingress:
+  # -- Create an Ingress.
+  # @section -- Networking
+  enabled: false
+  # -- Ingress class name.
+  # @section -- Networking
+  className: ""
+  # -- Annotations added to the Ingress.
+  # @section -- Networking
+  annotations: {}
+  # -- Hosts and paths. Each entry is
+  # `{host: hermes.example.com, paths: [{path: /, pathType: Prefix}]}`.
+  # @section -- Networking
+  hosts: []
+  # -- TLS configuration, in the shape of the Ingress `spec.tls`.
+  # @section -- Networking
+  tls: []
+
+# -- Gateway API HTTPRoute for the WebUI, as an alternative to the Ingress. Needs
+# a login to be configured, and the Gateway API CRDs in the cluster.
+# @section -- Networking
+httpRoute:
+  # -- Create an HTTPRoute.
+  # @section -- Networking
+  enabled: false
+  # -- Annotations added to the HTTPRoute.
+  # @section -- Networking
+  annotations: {}
+  # -- Gateways the route attaches to, e.g. `[{name: public, namespace: gateway}]`.
+  # @section -- Networking
+  parentRefs: []
+  # -- Hostnames the route answers on.
+  # @section -- Networking
+  hostnames: []
+  # -- Request matches.
+  # @section -- Networking
+  matches:
+    - path:
+        type: PathPrefix
+        value: /
+
+# -- Persistent volumes. Both are on by default.
+# @section -- Persistence
+persistence:
+  # -- Volume for `webui.hermesHome`: settings, sessions, attachments, and the
+  # configuration and credentials of the agent.
+  # @section -- Persistence
+  home:
+    # -- Keep it on a PersistentVolumeClaim. Without one, everything in it is
+    # gone with every restart of the pod.
+    # @section -- Persistence
+    enabled: true
+    # -- Name of an existing claim to use instead of creating one.
+    # @section -- Persistence
+    existingClaim: ""
+    # -- Storage class; empty uses the cluster's default.
+    # @section -- Persistence
+    storageClass: ""
+    # -- Access modes of the claim.
+    # @section -- Persistence
+    accessModes:
+      - ReadWriteOnce
+    # -- Size of the claim.
+    # @section -- Persistence
+    size: 5Gi
+    # -- Annotations added to the claim, e.g. `helm.sh/resource-policy: keep` to
+    # keep it when the release is uninstalled.
+    # @section -- Persistence
+    annotations: {}
+  # -- Volume for `webui.workspace`: the files the user and the agent work on.
+  # @section -- Persistence
+  workspace:
+    # -- Keep it on a PersistentVolumeClaim of its own. Without one, the files in
+    # it are gone with every restart of the pod.
+    # @section -- Persistence
+    enabled: true
+    # -- Name of an existing claim to use instead of creating one.
+    # @section -- Persistence
+    existingClaim: ""
+    # -- Storage class; empty uses the cluster's default.
+    # @section -- Persistence
+    storageClass: ""
+    # -- Access modes of the claim.
+    # @section -- Persistence
+    accessModes:
+      - ReadWriteOnce
+    # -- Size of the claim.
+    # @section -- Persistence
+    size: 10Gi
+    # -- Annotations added to the claim, e.g. `helm.sh/resource-policy: keep` to
+    # keep it when the release is uninstalled.
+    # @section -- Persistence
+    annotations: {}
+
+webui:
+  # -- Port the WebUI listens on. (`HERMES_WEBUI_PORT`)
+  # @section -- WebUI
+  port: 8787
+  # -- Directory for settings, sessions and the agent's configuration; the mount
+  # point of the `home` volume. The WebUI's own state goes into its `webui`
+  # subdirectory. (`HERMES_HOME`, `HERMES_WEBUI_STATE_DIR`)
+  # @section -- WebUI
+  hermesHome: /data
+  # -- Directory the WebUI opens by default; the mount point of the `workspace`
+  # volume. (`HERMES_WEBUI_DEFAULT_WORKSPACE`)
+  # @section -- WebUI
+  workspace: /workspace
+  # -- How long a stopping WebUI waits for running chats to finish. The grace
+  # period of the pod is this plus 30 seconds.
+  # (`HERMES_WEBUI_SHUTDOWN_DRAIN_SECONDS`)
+  # @section -- WebUI
+  shutdownDrainSeconds: 90
+
+  auth:
+    # -- Name of an existing Secret with the sensitive settings, one key per
+    # environment variable: `HERMES_WEBUI_PASSWORD`,
+    # `HERMES_WEBUI_OIDC_CLIENT_SECRET`, `HERMES_WEBUI_GATEWAY_API_KEY`. It takes
+    # precedence over the values below. The chart cannot look inside, so make
+    # sure it holds the password if that is meant to be the login.
+    # @section -- Authentication
+    existingSecret: ""
+    # -- Login password. (`HERMES_WEBUI_PASSWORD`)
+    # @section -- Authentication
+    password: ""
+    # -- How long a login stays valid, in seconds; empty uses the upstream
+    # default of 30 days. (`HERMES_WEBUI_SESSION_TTL`)
+    # @section -- Authentication
+    sessionTtlSeconds: ""
+    # -- Name of the session cookie; empty uses the upstream default. Set it when
+    # several instances share a hostname. (`HERMES_WEBUI_COOKIE_NAME`)
+    # @section -- Authentication
+    cookieName: ""
+    # -- Whether the session cookie carries the Secure flag. Set it to `true`
+    # when TLS ends at a proxy in front of the WebUI. Empty lets the WebUI decide
+    # by what it sees, which is plain http in that case. Also decides whether
+    # OIDC redirect URIs start with https. (`HERMES_WEBUI_SECURE`)
+    # @section -- Authentication
+    secureCookie: ""
+    # -- Login through an OpenID Connect provider. The upstream switches it on
+    # only when `issuer`, `clientId`, `allowClaim` and `allowValues` are all set.
+    # @section -- Authentication
+    oidc:
+      # -- Issuer URL. (`HERMES_WEBUI_OIDC_ISSUER`)
+      # @section -- Authentication
+      issuer: ""
+      # -- Client ID. (`HERMES_WEBUI_OIDC_CLIENT_ID`)
+      # @section -- Authentication
+      clientId: ""
+      # -- Client secret; empty for a public client.
+      # (`HERMES_WEBUI_OIDC_CLIENT_SECRET`)
+      # @section -- Authentication
+      clientSecret: ""
+      # -- Claim that decides who may log in, e.g. `email` or `groups`.
+      # (`HERMES_WEBUI_OIDC_ALLOW_CLAIM`)
+      # @section -- Authentication
+      allowClaim: ""
+      # -- Values of that claim that may log in.
+      # (`HERMES_WEBUI_OIDC_ALLOW_VALUES`)
+      # @section -- Authentication
+      allowValues: []
+      # -- Redirect URI registered with the provider; empty derives it from the
+      # request as `<scheme>://<host>/api/auth/oidc/callback`.
+      # (`HERMES_WEBUI_OIDC_REDIRECT_URI`)
+      # @section -- Authentication
+      redirectUri: ""
+      # -- Requested scopes; empty uses the upstream default.
+      # (`HERMES_WEBUI_OIDC_SCOPES`)
+      # @section -- Authentication
+      scopes: []
+
+  # Every trust* switch lets the proxy speak for the client. A client that can
+  # reach the Service without the proxy can then do the same.
+  proxy:
+    # -- Take the client address from `X-Forwarded-For`, for requests that come
+    # from `trustedProxyCidrs`. (`HERMES_WEBUI_TRUST_FORWARDED_FOR`)
+    # @section -- Reverse proxy
+    trustForwardedFor: false
+    # -- Recognise https by `X-Forwarded-Proto`. (`HERMES_WEBUI_TRUST_FORWARDED_PROTO`)
+    # @section -- Reverse proxy
+    trustForwardedProto: false
+    # -- Accept `X-Forwarded-Host` in the origin check. Only needed behind a proxy
+    # that rewrites the Host header. (`HERMES_WEBUI_TRUST_FORWARDED_HOST`)
+    # @section -- Reverse proxy
+    trustForwardedHost: false
+    # -- Addresses or CIDRs of the proxy, as the pod sees them. Keep the list as
+    # narrow as the cluster allows. (`HERMES_WEBUI_TRUSTED_PROXY_CIDRS`)
+    # @section -- Reverse proxy
+    trustedProxyCidrs: []
+    # -- Count failed logins per client instead of for all users behind the proxy
+    # together. Only safe with a proxy that appends to `X-Forwarded-For` or
+    # overwrites it. Needs `trustForwardedFor` and `trustedProxyCidrs`.
+    # (`HERMES_WEBUI_LOGIN_RATE_LIMIT_PER_CLIENT`)
+    # @section -- Reverse proxy
+    loginRateLimitPerClient: false
+    # -- Further origins allowed to send requests, with scheme, e.g.
+    # `https://hermes.example.com`. Only needed when the proxy changes the Host
+    # header. (`HERMES_WEBUI_ALLOWED_ORIGINS`)
+    # @section -- Reverse proxy
+    allowedOrigins: []
+    # -- Send event streams as HTTP chunks, for proxies that otherwise hold them
+    # back until they end. (`HERMES_WEBUI_SSE_CHUNKED`)
+    # @section -- Reverse proxy
+    sseChunked: false
+
+  gateway:
+    # -- URL of a Hermes gateway running elsewhere, e.g.
+    # `http://hermes-agent:8642`. (`HERMES_WEBUI_GATEWAY_BASE_URL`)
+    # @section -- Hermes gateway
+    url: ""
+    # -- API key of the gateway, its `API_SERVER_KEY`.
+    # (`HERMES_WEBUI_GATEWAY_API_KEY`)
+    # @section -- Hermes gateway
+    apiKey: ""
+    # -- Send chats to the gateway. Otherwise the WebUI only reads its status and
+    # expects the agent inside its own pod. (`HERMES_WEBUI_CHAT_BACKEND=gateway`)
+    # @section -- Hermes gateway
+    chat: false
+    # -- Use the gateway's runs API for chats. Needed for the prompts that ask
+    # for approval before a guarded tool runs.
+    # (`HERMES_WEBUI_GATEWAY_USE_RUNS_API`)
+    # @section -- Hermes gateway
+    useRunsApi: false
+
+# -- Additional environment variables, in the shape of a container's `env`. They
+# override everything else.
+# @section -- Extensions
+extraEnv: []
+
+# -- Additional environment sources, in the shape of a container's `envFrom`.
+# @section -- Extensions
+extraEnvFrom: []
+
+# -- Additional init containers. They run after the one that copies the
+# application.
+# @section -- Extensions
+extraInitContainers: []
+
+# -- Additional volumes.
+# @section -- Extensions
+extraVolumes: []
+
+# -- Additional volume mounts for the WebUI container.
+# @section -- Extensions
+extraVolumeMounts: []
+
+# -- Additional manifests to deploy with the release. Strings are templated.
+# @section -- Extensions
+extraObjects: []
