@@ -141,6 +141,14 @@ runs the full lint and install suite, and merges itself — but only when the up
 is not a major one **and** the drift check came back clean. The tag pattern keeps `latest`,
 floating majors and cosign `*.sig` tags out of the version comparison.
 
+The pattern cannot tell release channels apart when the upstream publishes them all under
+the same tag shape. If its git tags can, name the ref a stable version has, and image tags
+without one are ignored:
+
+```yaml
+  charts.rgielen.de/upstream-stable-ref: refs/tags/v{version}
+```
+
 ### The drift check
 
 An image bump is only safe to merge unattended if the settings the chart models did not
@@ -160,6 +168,18 @@ and leaves it open. Merging it is the act of confirming the chart still matches 
 Put the paths that actually define the configuration surface in the annotation — for
 `manifest-llm-gateway` that includes the backend's own `app.config.ts`, which is
 authoritative in a way that neither `.env.example` is.
+
+The check also scans the code for environment variables it did not read before. Name the
+directories or files that run in the image, and, for an upstream that passes variable names
+through helpers of its own, the prefix they share:
+
+```yaml
+  charts.rgielen.de/upstream-source-roots: src,server.py
+  charts.rgielen.de/upstream-env-prefix: EXAMPLE_
+```
+
+What the templates take for granted about the image itself — its user, port, entrypoint and
+the files they name — goes into `IMAGE_CONTRACTS` in `.github/scripts/chart_audit.py`.
 
 ## Before opening a pull request
 

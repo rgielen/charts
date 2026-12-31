@@ -7,6 +7,7 @@ A chart opts in through annotations in its Chart.yaml:
       charts.rgielen.de/upstream-image: docker.io/example/app
       charts.rgielen.de/upstream-tag-pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+$'
       charts.rgielen.de/upstream-releases: https://github.com/example/app/releases/tag/v{version}
+      charts.rgielen.de/upstream-stable-ref: refs/tags/v{version}  # optional
 
 `detect` prints a JSON array of the charts whose image has a newer tag, without
 touching anything. `apply` writes the two version lines for one chart.
@@ -32,6 +33,10 @@ from pathlib import Path
 ANNOTATION_IMAGE = "charts.rgielen.de/upstream-image"
 ANNOTATION_PATTERN = "charts.rgielen.de/upstream-tag-pattern"
 ANNOTATION_RELEASES = "charts.rgielen.de/upstream-releases"
+# For an upstream that publishes several channels under the same image tag shape.
+# Only a version whose git ref exists under this name is a candidate.
+ANNOTATION_STABLE_REF = "charts.rgielen.de/upstream-stable-ref"
+SOURCE_LABEL = "org.opencontainers.image.source"
 
 # The author every commit of the nightly run carries. Anything else on an update
 # branch is somebody's work.
@@ -82,6 +87,30 @@ def list_tags(image: str) -> list[str]:
         ["crane", "ls", image], capture_output=True, text=True, check=True
     )
     return [tag for tag in result.stdout.splitlines() if tag]
+
+
+def stable_only(tags: list[str], template: str, image: str, known_tag: str) -> list[str]:
+    """Drop the image tags that have no matching git ref in the source repository.
+
+    The repository comes from the image's own source label, read from the version
+    the chart ships today. One `ls-remote` answers for every tag at once; asking
+    per candidate would be a request for each of more than a thousand tags. A
+    failure raises, like an unreachable registry does: carrying on without the
+    filter would propose exactly the builds it exists to keep out.
+    """
+    config = subprocess.run(
+        ["crane", "config", f"{image}:{known_tag}"], capture_output=True, text=True, check=True
+    )
+    labels = json.loads(config.stdout).get("config", {}).get("Labels") or {}
+    source = labels.get(SOURCE_LABEL, "")
+    # An image label is upstream-controlled, and git accepts more than URLs here.
+    if not source.startswith("https://"):
+        raise ValueError(f"{image}:{known_tag} has no usable {SOURCE_LABEL} label: {source!r}")
+    listing = subprocess.run(
+        ["git", "ls-remote", "--tags", "--heads", source], capture_output=True, text=True, check=True
+    )
+    refs = {line.split("\t", 1)[1] for line in listing.stdout.splitlines() if "\t" in line}
+    return [tag for tag in tags if template.replace("{version}", tag) in refs]
 
 
 def bump_chart_version(current: str, kind: str) -> str:
@@ -142,6 +171,11 @@ def detect(charts_dir: Path, only: str | None) -> list[dict]:
         if not candidates:
             print(f"{directory.name}: no tag of {image} matched the pattern", file=sys.stderr)
             continue
+        if stable_ref := chart.get(ANNOTATION_STABLE_REF):
+            candidates = stable_only(candidates, stable_ref, image, current_app)
+            if not candidates:
+                print(f"{directory.name}: no tag of {image} has a {stable_ref}", file=sys.stderr)
+                continue
 
         latest = max(candidates, key=parse_version)
         if parse_version(latest) <= parse_version(current_app):

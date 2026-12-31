@@ -10,12 +10,12 @@ Two kinds of drift are invisible to a file diff and to `helm lint`:
    lists them all: `MIGRATION_DATABASE_URL` appears in neither `.env.example`,
    and `MANIFEST_RATE_MAX_REQUESTS` is read in the proxy's rate limiter, not in
    `app.config.ts`. The documented sources are read first; the source tree is
-   then scanned for every `process.env` read they do not account for.
+   then scanned for every environment read they do not account for.
 
-This reports both, plus the image assumptions the chart is built on -- the
-migration Job runs a hardcoded path inside the image, the Helm test pod assumes
-there is no shell, the pod security context pins a numeric UID. None of that
-survives an upstream refactor quietly.
+This reports both, plus the image assumptions the chart is built on, listed per
+chart in IMAGE_CONTRACTS -- a path inside the image that a Job runs, a user the
+pod security context pins, a tool the entrypoint needs. None of that survives an
+upstream refactor quietly.
 
 It reports. It decides nothing: several findings here are legitimate omissions,
 and telling those apart is the reviewing half of `/analyze-upstream`.
@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from upstream_diff import (  # noqa: E402
+    ANNOTATION_ENV_PREFIX,
     ANNOTATION_SOURCE_ROOTS,
     ENV_NAME,
     Unknown,
@@ -47,6 +48,28 @@ from upstream_sync import read_chart  # noqa: E402
 # there is no sensible default -- guessing produces a confident empty answer. A
 # chart without this annotation gets "not checked", not "nothing found".
 ANNOTATION_CONFIG_SOURCES = "charts.rgielen.de/upstream-config-sources"
+
+# What each chart's templates take for granted about the image. There is no
+# default for the same reason: another chart's assumptions prove nothing.
+#
+#   user            the image's own User
+#   user_check      what that user means for the chart
+#   port            the port it exposes
+#   command         a word that has to appear in Entrypoint or Cmd
+#   command_check   what the chart relies on there
+#   required_files  paths the templates name, or the start needs
+#   shell           whether the image has to have one
+IMAGE_CONTRACTS: dict[str, dict] = {
+    "manifest-llm-gateway": {
+        "user": "65532",
+        "user_check": "runs as the UID the chart pins",
+        "port": 2099,
+        "command": "node",
+        "command_check": "entrypoint still takes a script argument",
+        "required_files": ["app/packages/backend/dist/database/migrate.js"],
+        "shell": False,
+    },
+}
 
 def emitted_env(helpers: str) -> set[str]:
     """Environment variables the chart actually puts into the container.
@@ -67,14 +90,14 @@ def documented_env(gotmpl: str) -> set[str]:
     return set(re.findall(rf"`({ENV_NAME})`", table[1]))
 
 
-def upstream_env(sources: dict[str, str]) -> dict[str, set[str]]:
+def upstream_env(sources: dict[str, str], prefix: str = "") -> dict[str, set[str]]:
     """Environment variables the upstream reads, per source file."""
     found: dict[str, set[str]] = {}
     for path, text in sources.items():
         if path.endswith(".env.example"):
             names = set(re.findall(rf"^#?\s*({ENV_NAME})=", text, re.MULTILINE))
         else:
-            names = env_reads(text)
+            names = env_reads(text, prefix)
         found[path] = names
     return found
 
@@ -116,9 +139,9 @@ def image_contract(image: str, tag: str, expectations: dict) -> list[dict]:
     user = str(config.get("User", ""))
     results.append(
         {
-            "check": "runs as the UID the chart pins",
-            "ok": user == str(expectations["user"]),
-            "detail": f"image User={user!r}, chart podSecurityContext.runAsUser={expectations['user']}",
+            "check": expectations["user_check"],
+            "ok": user == expectations["user"],
+            "detail": f"image User={user!r}, expected {expectations['user']!r}",
         }
     )
 
@@ -134,8 +157,9 @@ def image_contract(image: str, tag: str, expectations: dict) -> list[dict]:
 
     results.append(
         {
-            "check": "entrypoint still takes a script argument",
-            "ok": bool(config.get("Entrypoint")) and "node" in " ".join(config.get("Entrypoint", [])),
+            "check": expectations["command_check"],
+            "ok": expectations["command"]
+            in " ".join((config.get("Entrypoint") or []) + (config.get("Cmd") or [])),
             "detail": f"Entrypoint={config.get('Entrypoint')} Cmd={config.get('Cmd')}",
         }
     )
@@ -160,19 +184,28 @@ def image_contract(image: str, tag: str, expectations: dict) -> list[dict]:
             {
                 "check": f"{path} is present",
                 "ok": path.lstrip("/") in files,
-                "detail": "the chart runs this path directly",
+                "detail": "the chart depends on this path",
             }
         )
     shells = sorted(f for f in files if f in ("bin/sh", "usr/bin/sh", "bin/bash", "usr/bin/bash"))
-    results.append(
-        {
-            "check": "still no shell in the image",
-            "ok": not shells,
-            "detail": (
-                f"found {shells}" if shells else "distroless, as the probes and the test pod assume"
-            ),
-        }
-    )
+    if expectations["shell"]:
+        results.append(
+            {
+                "check": "still has a shell",
+                "ok": bool(shells),
+                "detail": f"found {shells}" if shells else "none, but the entrypoint is a shell script",
+            }
+        )
+    else:
+        results.append(
+            {
+                "check": "still no shell in the image",
+                "ok": not shells,
+                "detail": (
+                    f"found {shells}" if shells else "distroless, as the probes and the test pod assume"
+                ),
+            }
+        )
     return results
 
 
@@ -222,7 +255,8 @@ def audit(chart_dir: Path, tag: str | None, skip_image: bool) -> dict:
                 sources[path] = file_at(repo, commit, path)
             except Unknown as err:
                 report["errors"].append(str(err))
-        found = upstream_env(sources)
+        prefix = chart.get(ANNOTATION_ENV_PREFIX, "")
+        found = upstream_env(sources, prefix)
         report["upstream"] = {path: sorted(names) for path, names in found.items()}
         every = set().union(*found.values()) if found else set()
 
@@ -234,7 +268,7 @@ def audit(chart_dir: Path, tag: str | None, skip_image: bool) -> dict:
             )
         else:
             try:
-                in_source = source_env(repo, commit, roots)
+                in_source = source_env(repo, commit, roots, prefix)
             except Unknown as err:
                 report["errors"].append(str(err))
             else:
@@ -246,17 +280,14 @@ def audit(chart_dir: Path, tag: str | None, skip_image: bool) -> dict:
     except Unknown as err:
         report["errors"].append(str(err))
 
-    if not skip_image:
+    contract = IMAGE_CONTRACTS.get(chart_dir.name)
+    if not skip_image and contract is None:
+        report["errors"].append(
+            f"{chart_dir.name} has no entry in IMAGE_CONTRACTS, so its image assumptions were not checked"
+        )
+    elif not skip_image:
         try:
-            report["image_contract"] = image_contract(
-                image,
-                tag,
-                {
-                    "user": 65532,
-                    "port": 2099,
-                    "required_files": ["app/packages/backend/dist/database/migrate.js"],
-                },
-            )
+            report["image_contract"] = image_contract(image, tag, contract)
         except Exception as err:  # noqa: BLE001 - a failed check is a finding, not a crash
             report["errors"].append(f"image contract check failed: {err}")
 

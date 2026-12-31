@@ -67,9 +67,10 @@ the documented sources only, and the assessment is `uncertain`, not
 `no_chart_impact`.
 
 A failed image-contract check is the most serious finding this skill can produce.
-The chart runs `packages/backend/dist/database/migrate.js` by path, pins
-`runAsUser: 65532`, probes `/api/v1/health`, and its Helm test pod exists because
-the image has no shell. Any of those going false breaks a release quietly.
+Each chart's contract is its entry in `IMAGE_CONTRACTS` in `chart_audit.py`; for
+`manifest-llm-gateway`, for example, the migration script it runs by path, the UID
+it pins, and an image without a shell. Any of those going false breaks a release
+quietly. A chart without an entry was not checked; say so.
 
 ## 3. Read what the chart claims
 
