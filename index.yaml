@@ -1,5 +1,39 @@
 apiVersion: v1
 entries:
+  hermes-webui:
+  - annotations:
+      charts.rgielen.de/upstream-config-sources: .env.example
+      charts.rgielen.de/upstream-env-prefix: HERMES_
+      charts.rgielen.de/upstream-image: ghcr.io/nesquena/hermes-webui
+      charts.rgielen.de/upstream-releases: https://github.com/nesquena/hermes-webui/releases/tag/v{version}
+      charts.rgielen.de/upstream-source-roots: api,server.py,bootstrap.py,managed_agent_startup.py,startup_memory_limits.py
+      charts.rgielen.de/upstream-stable-ref: refs/tags/v{version}
+      charts.rgielen.de/upstream-tag-pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+      charts.rgielen.de/upstream-watch-paths: Dockerfile,docker_init.bash,requirements.txt,docker-compose.yml
+    apiVersion: v2
+    appVersion: 0.52.797
+    created: "2026-12-31T16:53:38.088519958Z"
+    description: Hermes WebUI, the self-hosted browser interface for the Hermes Agent.
+    digest: 369fa73676bc72708fafe072d56ed7ab4341ccefda97284327cf674ca06c5fd7
+    home: https://github.com/nesquena/hermes-webui
+    icon: https://raw.githubusercontent.com/nesquena/hermes-webui/master/static/favicon-512.png
+    keywords:
+    - llm
+    - agent
+    - hermes
+    - chat
+    - ai
+    maintainers:
+    - name: rgielen
+      url: https://github.com/rgielen
+    name: hermes-webui
+    sources:
+    - https://github.com/nesquena/hermes-webui
+    - https://github.com/rgielen/charts
+    type: application
+    urls:
+    - https://github.com/rgielen/charts/releases/download/hermes-webui-1.0.0/hermes-webui-1.0.0.tgz
+    version: 1.0.0
   manifest-llm-gateway:
   - annotations:
       charts.rgielen.de/upstream-config-sources: packages/backend/src/config/app.config.ts,packages/backend/.env.example,docker/.env.example
@@ -1385,4 +1419,4 @@ entries:
     urls:
     - https://github.com/rgielen/charts/releases/download/manifest-llm-gateway-0.1.0/manifest-llm-gateway-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-31T10:32:57.503253047Z"
+generated: "2026-12-31T16:53:38.088630365Z"
