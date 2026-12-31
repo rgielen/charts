@@ -22,11 +22,11 @@
 <p class="crumbs"><a href="../">Charts</a> <span>/</span> manifest-llm-gateway</p>
 <h1>manifest-llm-gateway</h1>
 <p class="lede">Manifest, the self-hosted LLM gateway, proxy and dashboard.</p>
-<p class="badges"><span class="badge"><span>Chart</span><b>2.16.1</b></span><span class="badge"><span>App</span><b>6.35.3</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
+<p class="badges"><span class="badge"><span>Chart</span><b>2.17.0</b></span><span class="badge"><span>App</span><b>6.36.5</b></span><span class="badge"><span>Type</span><b>application</b></span></p>
 <p class="page-links"><a href="https://manifest.build">manifest.build</a></p>
 
 <div class="layout">
-<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#installation">Installation</a></li><li><a href="#source-code">Source Code</a></li><li><a href="#values">Values</a><ul><li><a href="#workload">Workload</a></li><li><a href="#extensibility">Extensibility</a></li><li><a href="#networking">Networking</a></li><li><a href="#image">Image</a></li><li><a href="#manifest-operations">Manifest: operations</a></li><li><a href="#manifest-core">Manifest: core</a></li><li><a href="#manifest-llm-proxy">Manifest: LLM proxy</a></li><li><a href="#manifest-database">Manifest: database</a></li><li><a href="#manifest-email-and-oauth">Manifest: email and OAuth</a></li><li><a href="#manifest-observability">Manifest: observability</a></li><li><a href="#manifest-request-recordings">Manifest: request recordings</a></li><li><a href="#persistence">Persistence</a></li></ul></li><li><a href="#quick-start">Quick start</a></li><li><a href="#secrets">Secrets</a><ul><li><a href="#rotating-the-encryption-key">Rotating the encryption key</a></li></ul></li><li><a href="#reverse-proxy-and-publicurl">Reverse proxy and publicUrl</a><ul><li><a href="#more-than-one-host">More than one host</a></li></ul></li><li><a href="#database">Database</a></li><li><a href="#request-recordings">Request recordings</a></li><li><a href="#database-migrations">Database migrations</a></li><li><a href="#high-availability">High availability</a></li><li><a href="#upgrading">Upgrading</a></li><li><a href="#use-from-argocd">Use from ArgoCD</a></li><li><a href="#environment-variable-mapping">Environment variable mapping</a><ul><li><a href="#deliberately-not-modelled">Deliberately not modelled</a></li></ul></li><li><a href="#maintainers">Maintainers</a></li><li><a href="#published-versions">Published versions</a></li><li><a href="#upstream-tracking">Upstream tracking</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#installation">Installation</a></li><li><a href="#source-code">Source Code</a></li><li><a href="#values">Values</a><ul><li><a href="#workload">Workload</a></li><li><a href="#extensibility">Extensibility</a></li><li><a href="#networking">Networking</a></li><li><a href="#image">Image</a></li><li><a href="#manifest-operations">Manifest: operations</a></li><li><a href="#manifest-core">Manifest: core</a></li><li><a href="#manifest-llm-proxy">Manifest: LLM proxy</a></li><li><a href="#manifest-database">Manifest: database</a></li><li><a href="#manifest-email-and-oauth">Manifest: email and OAuth</a></li><li><a href="#manifest-observability">Manifest: observability</a></li><li><a href="#manifest-request-recordings">Manifest: request recordings</a></li><li><a href="#persistence">Persistence</a></li></ul></li><li><a href="#quick-start">Quick start</a></li><li><a href="#secrets">Secrets</a><ul><li><a href="#rotating-the-encryption-key">Rotating the encryption key</a></li></ul></li><li><a href="#reverse-proxy-and-publicurl">Reverse proxy and publicUrl</a><ul><li><a href="#proxies-on-public-addresses">Proxies on public addresses</a></li><li><a href="#more-than-one-host">More than one host</a></li></ul></li><li><a href="#database">Database</a></li><li><a href="#request-recordings">Request recordings</a></li><li><a href="#database-migrations">Database migrations</a></li><li><a href="#high-availability">High availability</a></li><li><a href="#upgrading">Upgrading</a></li><li><a href="#use-from-argocd">Use from ArgoCD</a></li><li><a href="#environment-variable-mapping">Environment variable mapping</a><ul><li><a href="#deliberately-not-modelled">Deliberately not modelled</a></li></ul></li><li><a href="#maintainers">Maintainers</a></li><li><a href="#published-versions">Published versions</a></li><li><a href="#upstream-tracking">Upstream tracking</a></li></ul></nav>
 <article class="prose">
 <p><a href="https://manifest.build">Manifest</a> is a self-hosted gateway in front of the LLM providers
 you already pay for. It gives you one OpenAI-compatible endpoint, a dashboard for keys,
@@ -57,10 +57,10 @@ Kubernetes.</p>
 <p>From the Helm repository:</p>
 <pre><code class="language-bash">helm repo add rgielen https://rgielen.github.io/charts
 helm repo update
-helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.16.1
+helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.17.0
 </code></pre>
 <p>Or directly from the OCI registry:</p>
-<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.16.1
+<pre><code class="language-bash">helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.17.0
 </code></pre>
 <h2 id="source-code">Source Code<a class="anchor" href="#source-code" title="Permanent link">#</a></h2>
 <ul>
@@ -1158,6 +1158,18 @@ Pinning <code>image.tag</code> below the chart's <code>appVersion</code> on a pl
 <p>Streaming responses need a generous read timeout on the ingress controller. The annotation
 differs per controller — for ingress-nginx it is
 <code>nginx.ingress.kubernetes.io/proxy-read-timeout</code>, for Traefik it is a <code>ServersTransport</code>.</p>
+<h3 id="proxies-on-public-addresses">Proxies on public addresses<a class="anchor" href="#proxies-on-public-addresses" title="Permanent link">#</a></h3>
+<p>The upstream believes <code>X-Forwarded-For</code> only when it comes from a loopback, link-local or
+private address. An ingress controller inside the cluster is one, so the usual install needs
+nothing. If the proxy that connects to the pod has a public address, every client appears
+under that one address and shares its per-IP rate limit. Name the proxy through <code>extraEnv</code>,
+as a number of hops or a comma-separated list of addresses:</p>
+<pre><code class="language-yaml">extraEnv:
+  - name: TRUST_PROXY
+    value: &quot;203.0.113.10&quot;
+</code></pre>
+<p>Do not set it to <code>true</code>: that trusts the header from anyone, and a client can then pick the
+address it is limited by.</p>
 <h3 id="more-than-one-host">More than one host<a class="anchor" href="#more-than-one-host" title="Permanent link">#</a></h3>
 <p><code>ingress.hosts</code> takes a list, but <code>publicUrl</code> is one origin, and Better Auth pins both the
 OAuth callback and the session cookie to it. A login that starts on the second host is
@@ -1314,8 +1326,18 @@ upstream releases are picked up automatically: a scheduled workflow in this repo
 watches the image, bumps <code>appVersion</code> and the chart <code>version</code> together, and opens a pull
 request that merges itself once the chart still lints and installs.</p>
 <p>Because a rollout restarts the single pod, an upgrade is a short outage on a single-node
-cluster. Migrations run on boot; take a database backup first for anything that changes the
-upstream major version.</p>
+cluster. Migrations run in the hook Job before the new pod starts; take a database backup
+first for anything that changes the upstream major version.</p>
+<p><strong>If the migration Job fails asking for <code>MANIFEST_MIGRATION_FORCE=1</code></strong>, it found rows that
+belong to users without a tenant and stopped rather than drop them. Setting the variable
+<strong>deletes</strong> those users' provider connections, stored keys included, along with their custom
+providers, email settings and dashboard API keys. Look at the rows the error names and back
+up the database first. Then add it to <code>extraEnv</code>, which reaches the Job as well as the pod,
+run the upgrade, and remove it again:</p>
+<pre><code class="language-yaml">extraEnv:
+  - name: MANIFEST_MIGRATION_FORCE
+    value: &quot;1&quot;
+</code></pre>
 <h2 id="use-from-argocd">Use from ArgoCD<a class="anchor" href="#use-from-argocd" title="Permanent link">#</a></h2>
 <p>Always pin <code>targetRevision</code> to an explicit chart version:</p>
 <pre><code class="language-yaml">apiVersion: argoproj.io/v1alpha1
@@ -1328,7 +1350,7 @@ spec:
   source:
     repoURL: https://rgielen.github.io/charts
     chart: manifest-llm-gateway
-    targetRevision: 2.16.1
+    targetRevision: 2.17.0
     helm:
       valuesObject:
         manifest:
@@ -1625,7 +1647,19 @@ in the left column.</p>
 <td>Already set inside the image. Overriding them only adds a way to break the deployment.</td>
 </tr>
 <tr>
-<td><code>CORS_ORIGIN</code>, <code>FRONTEND_PORT</code>, <code>MANIFEST_FRONTEND_DIR</code>, <code>MANIFEST_EMBEDDED</code></td>
+<td><code>TRUST_PROXY</code></td>
+<td>Only needed when the proxy in front of the pod has a public address, see <a href="#proxies-on-public-addresses">Proxies on public addresses</a>. The default already trusts private ones, which covers an in-cluster ingress.</td>
+</tr>
+<tr>
+<td><code>MANIFEST_MIGRATION_FORCE</code></td>
+<td>A one-off answer to a stopped upgrade that deletes data, see <a href="#upgrading">Upgrading</a>. A values key would invite leaving it switched on.</td>
+</tr>
+<tr>
+<td><code>CORS_ORIGIN</code></td>
+<td>In production it only names one more origin that is trusted for sign-in; it does not open the API to other sites. <code>manifest.authAllowedHosts</code> does the same for any number of hosts.</td>
+</tr>
+<tr>
+<td><code>FRONTEND_PORT</code>, <code>MANIFEST_FRONTEND_DIR</code>, <code>MANIFEST_EMBEDDED</code></td>
 <td>Development-only; inert in a production image.</td>
 </tr>
 <tr>
@@ -1672,6 +1706,13 @@ re-released with different content.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.17.0"><code>2.17.0</code></a></td>
+<td><code>6.36.5</code></td>
+<td>2026-12-31</td>
+<td><a href="https://github.com/rgielen/charts/releases/download/manifest-llm-gateway-2.17.0/manifest-llm-gateway-2.17.0.tgz"><code>.tgz</code></a></td>
+<td><code>32ac7cc8bfa8d8b4e00…</code></td>
+</tr>
 <tr>
 <td><a href="https://github.com/rgielen/charts/releases/tag/manifest-llm-gateway-2.16.1"><code>2.16.1</code></a></td>
 <td><code>6.35.3</code></td>
@@ -1984,7 +2025,7 @@ unattended only when the bump is not a major one and the diff is clean.</p>
 </tr>
 <tr>
 <td>Release notes</td>
-<td><a href="https://github.com/mnfst/llm-gateway/releases/tag/manifest@6.35.3">manifest@6.35.3</a> — not every image tag has one</td>
+<td><a href="https://github.com/mnfst/llm-gateway/releases/tag/manifest@6.36.5">manifest@6.36.5</a> — not every image tag has one</td>
 </tr>
 <tr>
 <td>Watched files</td>
