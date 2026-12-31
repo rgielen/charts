@@ -433,6 +433,8 @@ in the left column.
 | `MANIFEST_TELEMETRY_DISABLED`, `TELEMETRY_ENDPOINT` | `manifest.telemetry.disabled`, `.endpoint` |
 | `MANIFEST_UPDATE_CHECK_DISABLED` | `manifest.updateCheck.disabled` |
 | `MODEL_DEPRECATIONS_DISABLED`, `MODEL_DEPRECATIONS_URL` | `manifest.modelDeprecations.disabled`, `.url` |
+| `AUTOFIX_GLOBAL_ENABLED` | `manifest.autofix.disabled` (inverted) |
+| `MODELPARAMS_API_DISABLED`, `MODELPARAMS_API_URL` | `manifest.modelParams.disabled`, `.url` |
 | `SEED_DATA`, `NODE_ENV` | fixed, as in the upstream compose file |
 | anything else | `extraEnv` |
 
@@ -457,6 +459,15 @@ The upstream reads these and this chart does not expose them. They are decisions
 | `CORS_ORIGIN` | In production it only names one more origin that is trusted for sign-in; it does not open the API to other sites. `manifest.authAllowedHosts` does the same for any number of hosts. |
 | `FRONTEND_PORT`, `MANIFEST_FRONTEND_DIR`, `MANIFEST_EMBEDDED` | Development-only; inert in a production image. |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, `PLAN_LIMIT_FREE_REQUESTS`, `PLAN_LIMIT_PRO_REQUESTS`, `PLAN_REQUEST_QUOTA_RESET_AT`, `ANNOUNCE_APP_URL`, `DOCTOR_TUTORIAL_URL` | Billing and marketing for the hosted service. |
+| `FRAME_ANCESTORS` | Sites that may show the dashboard in a frame, as comma-separated origins. None by default, which is the protection against clickjacking; few installs have a reason to change it. |
+| `DATABASE_UNPOOLED_URL` | A second name for a direct database connection, read only when `MIGRATION_DATABASE_URL` is unset. `manifest.database.migrationUrl` sets that one. |
+| `BACKFILL_BATCH_SIZE`, `BACKFILL_THROTTLE_MS`, `BACKFILL_LOCK_TIMEOUT_MS`, `BACKFILL_STATEMENT_TIMEOUT_MS`, `BACKFILL_MAX_RETRIES`, `BACKFILL_RETRY_BACKOFF_MS` | Tune a maintenance command that is run by hand. The server never reads them. |
+| `AUTOFIX_REPORT_ALL_4XX` | Sends more failed requests to the Autofix service than the ones it repairs, for keys that have Autofix on. Off by default, and better left off. |
+| `AUTOFIX_HEALING_API_KEY`, `AUTOFIX_REPAIRABLE_STATUSES`, `AUTOFIX_TIMEOUT_MS` | The first is how the hosted service authenticates; a self-hosted install uses its anonymous install ID. The other two tune which errors are sent and how long to wait, and the defaults match what the service supports. |
+| `DISCOVERY_ENDPOINT` | Where the answers to the dashboard's onboarding survey go. Nothing is sent unless somebody fills the survey in. |
+| `KIRO_START_URL`, `KIRO_OIDC_REGION`, `KIRO_OAUTH_SCOPES` | Override the sign-in to the Kiro provider in case AWS changes it. The defaults cover every Kiro sign-in method. |
+| `KUBERNETES_SERVICE_HOST` | Set by Kubernetes itself in every pod. |
+| `WINGMAN_PORT`, `SKIP_SSRF_VALIDATION` | Development and tests only; without effect under `NODE_ENV=production`. |
 | `HOST_BIND_ADDRESS`, `HOST_PORT`, `MANIFEST_VERSION`, `POSTGRES_PASSWORD` | Compose-specific. Their Kubernetes equivalents are `service`, `ingress`, `image.tag` and your database's own configuration. |
 
 A value left empty is not passed to the container at all. That matters: the application

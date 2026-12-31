@@ -1,6 +1,6 @@
 ---
 name: open-followups
-description: "OPEN: 22 unclassified upstream settings; the single-branch upstream-sync not yet seen moving a real pull request; one unchecked index query on k3s-nuc (2026-12-24)"
+description: "OPEN: the single-branch upstream-sync not yet seen moving a real pull request; one unchecked index query on k3s-nuc (2026-12-24)"
 metadata:
   type: project
 ---
@@ -37,12 +37,9 @@ answers `review` when the new one reads a variable the old one did not. Replayed
 released versions, it names the new settings of 6.26.1 and 6.29.1 by itself and still lets
 6.35.3, the last unattended merge, through as `clean`.
 
-What remains is the backlog: 22 settings of `manifest-llm-gateway` 6.36.5 are in neither
-README table. It was 15 until the scan learned Nest's `config.get('NAME')`, which had hidden
-the `AUTOFIX_*` and `KIRO_*` groups. `python3 .github/scripts/chart_audit.py
-charts/manifest-llm-gateway --skip-image` lists them. `AUTOFIX_GLOBAL_ENABLED` and the
-`MODELPARAMS_API_*` pair are candidates for values, because they switch off outbound calls;
-the rest look like rows in "Deliberately not modelled".
+The backlog that scan found is gone too: chart 2.18.0 models `AUTOFIX_GLOBAL_ENABLED` and
+the `MODELPARAMS_API_*` pair, and the README explains every other setting, so
+`chart_audit.py` reports nothing unmodelled for 6.36.5. A name that shows up there now is new.
 
 **6. `upstream-sync` keeps one branch per chart; not yet seen doing it for real.** It used
 to open a new `upstream/<chart>-<tag>` pull request every night one was held, all cut from

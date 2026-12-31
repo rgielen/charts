@@ -224,6 +224,19 @@
             "disabled": { "type": "boolean" }
           }
         },
+        "autofix": {
+          "type": "object",
+          "properties": {
+            "disabled": { "type": "boolean" }
+          }
+        },
+        "modelParams": {
+          "type": "object",
+          "properties": {
+            "disabled": { "type": "boolean" },
+            "url": { "type": "string", "pattern": "^(https?://.+)?$" }
+          }
+        },
         "modelDeprecations": {
           "type": "object",
           "properties": {
