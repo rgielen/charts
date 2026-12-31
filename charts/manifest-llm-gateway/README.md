@@ -1,6 +1,6 @@
 # manifest-llm-gateway
 
-![Version: 2.17.0](https://img.shields.io/badge/Version-2.17.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.36.5](https://img.shields.io/badge/AppVersion-6.36.5-informational?style=flat-square)
+![Version: 2.18.0](https://img.shields.io/badge/Version-2.18.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.36.5](https://img.shields.io/badge/AppVersion-6.36.5-informational?style=flat-square)
 
 Manifest, the self-hosted LLM gateway, proxy and dashboard.
 
@@ -41,13 +41,13 @@ From the Helm repository:
 ```bash
 helm repo add rgielen https://rgielen.github.io/charts
 helm repo update
-helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.17.0
+helm install my-manifest-llm-gateway rgielen/manifest-llm-gateway --version 2.18.0
 ```
 
 Or directly from the OCI registry:
 
 ```bash
-helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.17.0
+helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-gateway --version 2.18.0
 ```
 
 ## Source Code
@@ -172,6 +172,22 @@ helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-g
 | manifest.publicUrl | string | derived from the first `ingress.hosts` entry when an Ingress is enabled | Public URL the dashboard is reached at (`BETTER_AUTH_URL`). Must match what the browser actually uses, or logins and OAuth callbacks break. No trailing slash — the application appends paths such as `/api/auth/...` to this value. Prefer `https://`, but plain http on a LAN or tailnet host is supported: up to appVersion 6.25.2 it left the pod in CrashLoopBackOff, because the upstream derived its MCP resource URL from this value and the MCP plugin rejects a non-HTTPS one while loading. Since 6.25.3 the upstream decides before building that plugin, so such an install boots and simply serves no MCP endpoint. What remains on plain http: no HSTS (see `disableHsts`) and no remote MCP (see `mcpEnabled`). |
 | manifest.signupsEnabled | bool | `""` | Whether new accounts may register once the first one exists (`SIGNUPS_ENABLED`), by e-mail or by a first-time social login. Empty keeps the upstream default, which follows `mode`: closed for `selfhosted` and `local`, open for `cloud`. `true` reopens registration to anyone who can reach the gateway; `false` closes it in any mode. The setup wizard can always create the first account. Upstream 6.32.0 introduced this, and with it the closed default: an install upgraded from an earlier version stops accepting new accounts unless this is set to `true`. |
 
+### Manifest: observability
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| manifest.autofix.disabled | bool | `false` | Switch Autofix off for the whole install (`AUTOFIX_GLOBAL_ENABLED`, sent as `false`). Autofix repairs a request the provider rejected by sending it, **request body included**, to the upstream's hosted service at `autofix.manifest.build`. Self-hosted it is off for every key until somebody turns it on in the dashboard; this setting takes that choice away. It also stops the one health check every install makes to that service at boot, so an air-gapped cluster needs it as well. |
+| manifest.modelDeprecations.disabled | bool | `false` | Disable the fetch of the public model deprecation catalogue (`MODEL_DEPRECATIONS_DISABLED`). At boot and about once a day the gateway reads one JSON file with a plain GET that carries nothing about this install, and uses it to tag deprecated models in the dashboard and to list the ones a key still routes to in the notification bell. Disabled, no request is made and those tags and notifications never appear. Like `updateCheck.disabled`, this is the setting an air-gapped cluster needs. |
+| manifest.modelDeprecations.url | string | `""` | Read the catalogue from this URL instead of the upstream default `https://manifest.build/models/catalog.json` (`MODEL_DEPRECATIONS_URL`), for example from a mirror inside the cluster. Empty keeps the default. |
+| manifest.modelParams.disabled | bool | `false` | Disable the refresh of the provider parameter catalogue (`MODELPARAMS_API_DISABLED`). At boot and once an hour the gateway fetches from `modelparams.dev` which parameters each model accepts. Disabled, or when the fetch fails, it keeps the copy shipped with the image, which is as old as the image. An air-gapped cluster needs this or `modelParams.url`. |
+| manifest.modelParams.url | string | `""` | Read the catalogue from this URL instead of the upstream default `https://modelparams.dev/api/v1/models.json` (`MODELPARAMS_API_URL`), for example from a mirror inside the cluster. Empty keeps the default. |
+| manifest.sentry.dsn | string | `""` | Sentry DSN (`SENTRY_DSN`). Sentry stays completely uninitialised while this is empty. Error capture only — no tracing, request bodies, headers or user data. |
+| manifest.sentry.environment | string | `""` | Environment tag (`SENTRY_ENVIRONMENT`). |
+| manifest.sentry.release | string | `""` | Release tag (`SENTRY_RELEASE`). |
+| manifest.telemetry.disabled | bool | `false` | Disable the anonymous usage report the upstream sends once per 24h (`MANIFEST_TELEMETRY_DISABLED`). Aggregates only: no prompts, no message contents, no API keys. An install that has not reported yet sends its first report about a minute after it starts, so set this on the first install if no report should ever leave the cluster. |
+| manifest.telemetry.endpoint | string | `""` | Send the report to your own collector instead (`TELEMETRY_ENDPOINT`). |
+| manifest.updateCheck.disabled | bool | `false` | Disable the daily call to the GitHub releases API that backs the dashboard's "new version available" badge (`MANIFEST_UPDATE_CHECK_DISABLED`). Deliberately separate from `telemetry`: that one stops the report about this install, this one stops the outbound call itself, which is what an air-gapped cluster needs. |
+
 ### Manifest: LLM proxy
 
 | Key | Type | Default | Description |
@@ -217,19 +233,6 @@ helm install my-manifest-llm-gateway oci://ghcr.io/rgielen/charts/manifest-llm-g
 | manifest.providerOauth | object | `{"minimaxClientId":"","openaiClientId":""}` | Overrides for the OAuth clients Manifest uses to talk to LLM providers on a user's behalf. Only needed if you registered your own apps instead of using the ones shipped with Manifest. |
 | manifest.providerOauth.minimaxClientId | string | `""` | `MINIMAX_OAUTH_CLIENT_ID` |
 | manifest.providerOauth.openaiClientId | string | `""` | `OPENAI_OAUTH_CLIENT_ID` |
-
-### Manifest: observability
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| manifest.modelDeprecations.disabled | bool | `false` | Disable the fetch of the public model deprecation catalogue (`MODEL_DEPRECATIONS_DISABLED`). At boot and about once a day the gateway reads one JSON file with a plain GET that carries nothing about this install, and uses it to tag deprecated models in the dashboard and to list the ones a harness still routes to in the notification bell. Disabled, no request is made and those tags and notifications never appear. Like `updateCheck.disabled`, this is the setting an air-gapped cluster needs. |
-| manifest.modelDeprecations.url | string | `""` | Read the catalogue from this URL instead of the upstream default `https://manifest.build/models/catalog.json` (`MODEL_DEPRECATIONS_URL`), for example from a mirror inside the cluster. Empty keeps the default. |
-| manifest.sentry.dsn | string | `""` | Sentry DSN (`SENTRY_DSN`). Sentry stays completely uninitialised while this is empty. Error capture only — no tracing, request bodies, headers or user data. |
-| manifest.sentry.environment | string | `""` | Environment tag (`SENTRY_ENVIRONMENT`). |
-| manifest.sentry.release | string | `""` | Release tag (`SENTRY_RELEASE`). |
-| manifest.telemetry.disabled | bool | `false` | Disable the anonymous usage report the upstream sends once per 24h (`MANIFEST_TELEMETRY_DISABLED`). Aggregates only: no prompts, no message contents, no API keys. An install that has not reported yet sends its first report about a minute after it starts, so set this on the first install if no report should ever leave the cluster. |
-| manifest.telemetry.endpoint | string | `""` | Send the report to your own collector instead (`TELEMETRY_ENDPOINT`). |
-| manifest.updateCheck.disabled | bool | `false` | Disable the daily call to the GitHub releases API that backs the dashboard's "new version available" badge (`MANIFEST_UPDATE_CHECK_DISABLED`). Deliberately separate from `telemetry`: that one stops the report about this install, this one stops the outbound call itself, which is what an air-gapped cluster needs. |
 
 ### Manifest: request recordings
 
@@ -580,7 +583,7 @@ spec:
   source:
     repoURL: https://rgielen.github.io/charts
     chart: manifest-llm-gateway
-    targetRevision: 2.17.0
+    targetRevision: 2.18.0
     helm:
       valuesObject:
         manifest:
@@ -661,6 +664,8 @@ in the left column.
 | `MANIFEST_TELEMETRY_DISABLED`, `TELEMETRY_ENDPOINT` | `manifest.telemetry.disabled`, `.endpoint` |
 | `MANIFEST_UPDATE_CHECK_DISABLED` | `manifest.updateCheck.disabled` |
 | `MODEL_DEPRECATIONS_DISABLED`, `MODEL_DEPRECATIONS_URL` | `manifest.modelDeprecations.disabled`, `.url` |
+| `AUTOFIX_GLOBAL_ENABLED` | `manifest.autofix.disabled` (inverted) |
+| `MODELPARAMS_API_DISABLED`, `MODELPARAMS_API_URL` | `manifest.modelParams.disabled`, `.url` |
 | `SEED_DATA`, `NODE_ENV` | fixed, as in the upstream compose file |
 | anything else | `extraEnv` |
 
@@ -685,6 +690,15 @@ The upstream reads these and this chart does not expose them. They are decisions
 | `CORS_ORIGIN` | In production it only names one more origin that is trusted for sign-in; it does not open the API to other sites. `manifest.authAllowedHosts` does the same for any number of hosts. |
 | `FRONTEND_PORT`, `MANIFEST_FRONTEND_DIR`, `MANIFEST_EMBEDDED` | Development-only; inert in a production image. |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, `PLAN_LIMIT_FREE_REQUESTS`, `PLAN_LIMIT_PRO_REQUESTS`, `PLAN_REQUEST_QUOTA_RESET_AT`, `ANNOUNCE_APP_URL`, `DOCTOR_TUTORIAL_URL` | Billing and marketing for the hosted service. |
+| `FRAME_ANCESTORS` | Sites that may show the dashboard in a frame, as comma-separated origins. None by default, which is the protection against clickjacking; few installs have a reason to change it. |
+| `DATABASE_UNPOOLED_URL` | A second name for a direct database connection, read only when `MIGRATION_DATABASE_URL` is unset. `manifest.database.migrationUrl` sets that one. |
+| `BACKFILL_BATCH_SIZE`, `BACKFILL_THROTTLE_MS`, `BACKFILL_LOCK_TIMEOUT_MS`, `BACKFILL_STATEMENT_TIMEOUT_MS`, `BACKFILL_MAX_RETRIES`, `BACKFILL_RETRY_BACKOFF_MS` | Tune a maintenance command that is run by hand. The server never reads them. |
+| `AUTOFIX_REPORT_ALL_4XX` | Sends more failed requests to the Autofix service than the ones it repairs, for keys that have Autofix on. Off by default, and better left off. |
+| `AUTOFIX_HEALING_API_KEY`, `AUTOFIX_REPAIRABLE_STATUSES`, `AUTOFIX_TIMEOUT_MS` | The first is how the hosted service authenticates; a self-hosted install uses its anonymous install ID. The other two tune which errors are sent and how long to wait, and the defaults match what the service supports. |
+| `DISCOVERY_ENDPOINT` | Where the answers to the dashboard's onboarding survey go. Nothing is sent unless somebody fills the survey in. |
+| `KIRO_START_URL`, `KIRO_OIDC_REGION`, `KIRO_OAUTH_SCOPES` | Override the sign-in to the Kiro provider in case AWS changes it. The defaults cover every Kiro sign-in method. |
+| `KUBERNETES_SERVICE_HOST` | Set by Kubernetes itself in every pod. |
+| `WINGMAN_PORT`, `SKIP_SSRF_VALIDATION` | Development and tests only; without effect under `NODE_ENV=production`. |
 | `HOST_BIND_ADDRESS`, `HOST_PORT`, `MANIFEST_VERSION`, `POSTGRES_PASSWORD` | Compose-specific. Their Kubernetes equivalents are `service`, `ingress`, `image.tag` and your database's own configuration. |
 
 A value left empty is not passed to the container at all. That matters: the application

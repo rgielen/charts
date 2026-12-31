@@ -727,7 +727,7 @@ manifest:
     # (`MODEL_DEPRECATIONS_DISABLED`). At boot and about once a day the gateway
     # reads one JSON file with a plain GET that carries nothing about this
     # install, and uses it to tag deprecated models in the dashboard and to list
-    # the ones a harness still routes to in the notification bell. Disabled, no
+    # the ones a key still routes to in the notification bell. Disabled, no
     # request is made and those tags and notifications never appear. Like
     # `updateCheck.disabled`, this is the setting an air-gapped cluster needs.
     # @section -- Manifest: observability
@@ -735,6 +735,31 @@ manifest:
     # -- Read the catalogue from this URL instead of the upstream default
     # `https://manifest.build/models/catalog.json` (`MODEL_DEPRECATIONS_URL`),
     # for example from a mirror inside the cluster. Empty keeps the default.
+    # @section -- Manifest: observability
+    url: ""
+
+  autofix:
+    # -- Switch Autofix off for the whole install (`AUTOFIX_GLOBAL_ENABLED`, sent
+    # as `false`). Autofix repairs a request the provider rejected by sending it,
+    # **request body included**, to the upstream's hosted service at
+    # `autofix.manifest.build`. Self-hosted it is off for every key until
+    # somebody turns it on in the dashboard; this setting takes that choice away.
+    # It also stops the one health check every install makes to that service at
+    # boot, so an air-gapped cluster needs it as well.
+    # @section -- Manifest: observability
+    disabled: false
+
+  modelParams:
+    # -- Disable the refresh of the provider parameter catalogue
+    # (`MODELPARAMS_API_DISABLED`). At boot and once an hour the gateway fetches
+    # from `modelparams.dev` which parameters each model accepts. Disabled, or
+    # when the fetch fails, it keeps the copy shipped with the image, which is as
+    # old as the image. An air-gapped cluster needs this or `modelParams.url`.
+    # @section -- Manifest: observability
+    disabled: false
+    # -- Read the catalogue from this URL instead of the upstream default
+    # `https://modelparams.dev/api/v1/models.json` (`MODELPARAMS_API_URL`), for
+    # example from a mirror inside the cluster. Empty keeps the default.
     # @section -- Manifest: observability
     url: ""
 

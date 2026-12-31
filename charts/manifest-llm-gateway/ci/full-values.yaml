@@ -37,6 +37,10 @@ manifest:
     disabled: true
   modelDeprecations:
     disabled: true
+  autofix:
+    disabled: true
+  modelParams:
+    disabled: true
 
 persistence:
   enabled: true

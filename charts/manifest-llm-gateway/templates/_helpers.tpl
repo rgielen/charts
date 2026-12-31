@@ -256,6 +256,11 @@ Non-sensitive environment, as `key: "value"` lines for a ConfigMap.
 {{- include "manifest-llm-gateway.put" (list $d "MANIFEST_UPDATE_CHECK_DISABLED" (ternary "1" "0" $m.updateCheck.disabled)) }}
 {{- include "manifest-llm-gateway.put" (list $d "MODEL_DEPRECATIONS_DISABLED" (ternary "true" "false" $m.modelDeprecations.disabled)) }}
 {{- include "manifest-llm-gateway.put" (list $d "MODEL_DEPRECATIONS_URL" $m.modelDeprecations.url) }}
+{{- /* Inverted: the upstream models this one as an enable switch, and only the
+       exact string `false` turns it off. */ -}}
+{{- include "manifest-llm-gateway.put" (list $d "AUTOFIX_GLOBAL_ENABLED" (ternary "false" "true" $m.autofix.disabled)) }}
+{{- include "manifest-llm-gateway.put" (list $d "MODELPARAMS_API_DISABLED" (ternary "true" "false" $m.modelParams.disabled)) }}
+{{- include "manifest-llm-gateway.put" (list $d "MODELPARAMS_API_URL" $m.modelParams.url) }}
 
 {{- /* Hardcoded for the same reason the upstream compose file hardcodes them:
        the image is a production artefact, and the seeder refuses to run under
