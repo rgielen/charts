@@ -1,0 +1,187 @@
+{{- include "hermes-webui.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hermes-webui.fullname" . }}
+  labels:
+    {{- include "hermes-webui.labels" . | nindent 4 }}
+spec:
+  # Neither is a value. The WebUI keeps its state in SQLite and JSON files and
+  # its running chats in memory, so a second pod -- even the short overlap of a
+  # rolling update -- could damage the one and would not see the other.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "hermes-webui.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Roll the pod when the rendered configuration changes; without this a
+        # values-only change updates the ConfigMap and nothing reads it.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "hermes-webui.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "hermes-webui.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      # Kubernetes would add HERMES_WEBUI_PORT=tcp://... and more for a Service
+      # called hermes-webui, in the very namespace the application reads.
+      enableServiceLinks: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      # The drain, plus room for the process to exit.
+      terminationGracePeriodSeconds: {{ add (int .Values.webui.shutdownDrainSeconds) 30 }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      initContainers:
+        # The entrypoint seeds /app with `cp -a`, which also sets the timestamps
+        # of /app itself. The root of an emptyDir belongs to root, so a non-root
+        # container is not allowed to, and exits. It skips the step when
+        # /app/server.py is already there.
+        - name: seed-app
+          image: {{ include "hermes-webui.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - cp
+            - -R
+            - --no-preserve=ownership,timestamps
+            - /apptoo/.
+            - /app/
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: app
+              mountPath: /app
+        {{- with .Values.extraInitContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      containers:
+        - name: hermes-webui
+          image: {{ include "hermes-webui.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.webui.port }}
+              protocol: TCP
+          # Order is precedence: a later source overrides an earlier one, so an
+          # existing Secret wins over the values rendered into the chart's own,
+          # and extraEnv wins over everything.
+          envFrom:
+            - configMapRef:
+                name: {{ include "hermes-webui.fullname" . }}
+            {{- if trim (include "hermes-webui.secretEnv" .) }}
+            - secretRef:
+                name: {{ include "hermes-webui.fullname" . }}
+            {{- end }}
+            {{- with .Values.webui.auth.existingSecret }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          lifecycle:
+            preStop:
+              exec:
+                # PID 1 is the entrypoint's bash, which waits for the server and
+                # does not pass SIGTERM on. Without this the pod sits out its
+                # whole grace period and is killed in the middle of its work.
+                command:
+                  - python3
+                  - -c
+                  - |
+                    import os, signal
+                    for pid in filter(str.isdigit, os.listdir("/proc")):
+                        try:
+                            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                                argv = f.read().split(b"\0")
+                        except OSError:
+                            continue
+                        if argv[:2] == [b"python", b"server.py"]:
+                            os.kill(int(pid), signal.SIGTERM)
+          startupProbe:
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: home
+              mountPath: {{ .Values.webui.hermesHome }}
+            - name: workspace
+              mountPath: {{ .Values.webui.workspace }}
+            - name: app
+              mountPath: /app
+            - name: uv-cache
+              mountPath: /uv_cache
+            - name: tmp
+              mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: home
+          {{- if .Values.persistence.home.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "hermes-webui.homeClaimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: workspace
+          {{- if .Values.persistence.workspace.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "hermes-webui.workspaceClaimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        # Never persistent: the entrypoint marks its virtual environment as
+        # complete, so on a volume that survives an upgrade the new version
+        # would keep running with the old one's dependencies.
+        - name: app
+          emptyDir:
+            sizeLimit: {{ .Values.scratch.app.sizeLimit }}
+        - name: uv-cache
+          emptyDir:
+            sizeLimit: {{ .Values.scratch.uvCache.sizeLimit }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.scratch.tmp.sizeLimit }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,8 +1,25 @@
 # Plan: a chart for `hermes-webui`
 
-Status: **Phase 0 done on 2026-12-31, chart not started.** Nothing has been created
-under `charts/`.
-Tracked in <https://github.com/rgielen/charts/issues/41>.
+Status: **Phases 0 to 5 done on 2026-12-31.** The chart is `charts/hermes-webui`; what is
+left is Phase 6, the release. Tracked in <https://github.com/rgielen/charts/issues/41>.
+
+Where the chart differs from the phases below:
+
+- `/app` is seeded by a non-root init container (V1), and a `preStop` hook stops the server
+  (V5). Both decided after Phase 0.
+- `/workspace` has a claim of its own, on by default, which settles open question 3.
+- `webui.gateway` sets `HERMES_WEBUI_GATEWAY_BASE_URL` instead of `HERMES_API_URL`. The
+  upstream reads the former for the status and for chats, the latter for the status only.
+  With `webui.gateway.chat` an agent in its own pod answers chats, so the WebUI does not
+  need the agent's source. Tried with `nousresearch/hermes-agent:v2026.9.24`.
+- `webui.agent` and `webui.stateDir` were left out. The recipe for an agent inside the pod
+  needs neither, and `extraEnv` reaches both.
+- An agent mounted at `/opt/hermes` is installed by the entrypoint. The other path it looks
+  at is `/home/hermeswebui/.hermes/hermes-agent`, whatever `HERMES_HOME` says.
+- The code scan found variables that `os.getenv` patterns miss, so there is a second new
+  annotation, `upstream-env-prefix`.
+- The drift check answered `clean` for 0.52.763 to 0.52.797 and for 0.52.796 to 0.52.797,
+  so upstream updates of this chart will merge unattended.
 
 Upstream: <https://github.com/nesquena/hermes-webui> — a self-hosted browser
 interface for the Hermes Agent. Everything below was verified against the

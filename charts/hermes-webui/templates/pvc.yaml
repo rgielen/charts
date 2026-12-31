@@ -1,0 +1,11 @@
+{{- with .Values.persistence.home }}
+{{- if and .enabled (not .existingClaim) }}
+{{- include "hermes-webui.pvc" (dict "root" $ "name" (include "hermes-webui.homeClaimName" $) "spec" .) }}
+{{- end }}
+{{- end }}
+{{- with .Values.persistence.workspace }}
+{{- if and .enabled (not .existingClaim) }}
+---
+{{ include "hermes-webui.pvc" (dict "root" $ "name" (include "hermes-webui.workspaceClaimName" $) "spec" .) }}
+{{- end }}
+{{- end }}
