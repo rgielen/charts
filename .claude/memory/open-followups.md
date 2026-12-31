@@ -1,6 +1,6 @@
 ---
 name: open-followups
-description: "OPEN: the drift check blind to settings read only in code; the single-branch upstream-sync not yet seen moving a real pull request; one unchecked index query on k3s-nuc (2026-12-24)"
+description: "OPEN: 22 unclassified upstream settings; the single-branch upstream-sync not yet seen moving a real pull request; one unchecked index query on k3s-nuc (2026-12-24)"
 metadata:
   type: project
 ---
@@ -31,20 +31,18 @@ longer needed.
 The symptom is worth keeping: with the default 128 `fs.inotify.max_user_instances`,
 `kube-proxy` in `kind` dies, and what reaches you is `EAI_AGAIN` on the database hostname.
 
-**5. The drift check still cannot see a setting read only in code.** Since 2026-10-01
-`chart_audit.py` scans `charts.rgielen.de/upstream-source-roots` for `process.env` reads,
-but the audit only runs in the `review` job, and that job only runs on a pull request
-`upstream_diff.py` already held. `upstream_diff.py` compares the `-watch-paths` files
-alone. An upstream release that adds a variable in a service file, and touches none of
-those files, comes back `clean` and merges unattended. 6.26.1 was caught only because the
-upstream also edited both `.env.example` files. Closing this means having the drift check
-compare the env-read set at both commits and answer `review` when it grows. That changes
-what gets merged unattended, so it needs a decision first. Separately, 15
-settings of `manifest-llm-gateway` are still in neither README table (audit of 6.36.5,
-2026-12-31). `TRUST_PROXY`, `MANIFEST_MIGRATION_FORCE` and `CORS_ORIGIN` were settled that
-day. Since 6.36 the upstream documents `AUTOFIX_GLOBAL_ENABLED`, `MODELPARAMS_API_DISABLED`,
-`MODELPARAMS_API_URL` and `FRAME_ANCESTORS` in its own `.env.example`; the two `MODELPARAMS_*`
-matter to an air-gapped cluster. `DATABASE_UNPOOLED_URL` is the other operational one.
+**5. ~~The drift check cannot see a setting read only in code.~~ Closed 2026-12-31**, by
+decision of the user. `upstream_diff.py` scans `upstream-source-roots` at both commits and
+answers `review` when the new one reads a variable the old one did not. Replayed against
+released versions, it names the new settings of 6.26.1 and 6.29.1 by itself and still lets
+6.35.3, the last unattended merge, through as `clean`.
+
+What remains is the backlog: 22 settings of `manifest-llm-gateway` 6.36.5 are in neither
+README table. It was 15 until the scan learned Nest's `config.get('NAME')`, which had hidden
+the `AUTOFIX_*` and `KIRO_*` groups. `python3 .github/scripts/chart_audit.py
+charts/manifest-llm-gateway --skip-image` lists them. `AUTOFIX_GLOBAL_ENABLED` and the
+`MODELPARAMS_API_*` pair are candidates for values, because they switch off outbound calls;
+the rest look like rows in "Deliberately not modelled".
 
 **6. `upstream-sync` keeps one branch per chart; not yet seen doing it for real.** It used
 to open a new `upstream/<chart>-<tag>` pull request every night one was held, all cut from

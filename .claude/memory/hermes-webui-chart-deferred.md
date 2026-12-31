@@ -31,6 +31,10 @@ past this one upstream:
   split — image contract in `-watch-paths`, what the app reads in `-config-sources` — is
   the general rule, see [[upstream-drift-layer-2-planned]].
 
+**Checked again 2026-12-31:** the stable channel, silent since July when this was analysed,
+is alive: the newest tag is `v0.52.797` (2026-12-09). The "ships a July build" objection is
+gone; the registry-side findings above were not re-verified.
+
 **Why:** the analysis cost a full session and none of it is derivable from this repository,
 because the subject lives entirely in someone else's repository and registry. Without this
 note a later session starts by re-discovering the channel trap.

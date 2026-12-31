@@ -17,9 +17,17 @@ A chart opts in with a Chart.yaml annotation:
 
     charts.rgielen.de/upstream-watch-paths: docker/.env.example,docker/docker-compose.yml
 
+Those files are only what the upstream documents. A setting can be added in a
+service file and mentioned nowhere else, so the code under a second annotation is
+scanned at both commits for environment variables it did not read before:
+
+    charts.rgielen.de/upstream-source-roots: packages/backend/src
+
 Verdicts:
-  clean   nothing watched changed; safe to merge unattended
-  review  something changed, could not be determined, or a migration was added
+  clean   nothing watched changed and the code reads no new variable; safe to
+          merge unattended
+  review  something changed, could not be determined, a migration was added, or
+          the code reads a variable it did not read before
 
 Anything that goes wrong -- an unreachable registry, a missing label, a failed
 fetch -- is `review`. A check that answers "clean" when it could not look is
@@ -30,10 +38,13 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import io
 import json
 import os
+import re
 import subprocess
 import sys
+import tarfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -44,6 +55,17 @@ from upstream_sync import read_chart  # noqa: E402
 ANNOTATION_WATCH_PATHS = "charts.rgielen.de/upstream-watch-paths"
 REVISION_LABEL = "org.opencontainers.image.revision"
 SOURCE_LABEL = "org.opencontainers.image.source"
+
+# The directories whose code runs in the image. Scanning the whole repository
+# instead would mix in the frontend's build-time variables and CI scripts, none
+# of which a deployment can set; a chart without the annotation gets "not
+# checked" for the same reason as above.
+ANNOTATION_SOURCE_ROOTS = "charts.rgielen.de/upstream-source-roots"
+
+ENV_NAME = r"[A-Z][A-Z0-9_]{2,}"
+
+SOURCE_SUFFIXES = (".ts", ".js", ".mjs", ".cjs")
+TEST_PATH = re.compile(r"\.(spec|test|e2e-spec)\.[cm]?[jt]s$|/(__tests__|test|tests|e2e)/")
 
 
 class Unknown(Exception):
@@ -113,6 +135,58 @@ def added_files(repo: str, base: str, head: str, prefix: str, token: str | None)
         for f in files
         if f.get("status") == "added" and prefix in f["filename"] and ".spec." not in f["filename"]
     )
+
+
+def env_reads(text: str) -> set[str]:
+    """The three shapes the upstream reads a variable in.
+
+    `process.env.NAME`, `env['NAME']`, and Nest's `config.get('NAME')`, which
+    falls through to the environment for any key the config module does not
+    define. Its own keys are namespaced and lowercase (`app.port`), so the
+    uppercase pattern does not pick them up.
+    """
+    names = set(re.findall(rf"env\[['\"]({ENV_NAME})['\"]\]", text))
+    names |= set(re.findall(rf"process\.env\.({ENV_NAME})\b", text))
+    names |= set(re.findall(rf"[cC]onfig(?:Service)?\s*\.get(?:<[^>()]*>)?\(\s*['\"]({ENV_NAME})['\"]", text))
+    return names
+
+
+def source_env(repo: str, commit: str, roots: list[str]) -> dict[str, list[str]]:
+    """Every environment variable read under `roots`, with the files reading it.
+
+    One tarball rather than a file at a time: the tree has thousands of files,
+    and the contents API that would list them is rate-limited without a token.
+    Tests are left out -- they set variables to exercise code, not to configure
+    it.
+    """
+    url = f"https://codeload.github.com/{repo}/tar.gz/{commit}"
+    request = urllib.request.Request(url, headers={"User-Agent": "rgielen-charts-upstream-diff"})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            archive = response.read()
+    except urllib.error.HTTPError as err:
+        raise Unknown(f"GET {url} returned {err.code}") from err
+    except OSError as err:
+        raise Unknown(f"GET {url} failed: {err}") from err
+
+    prefixes = tuple(root.strip("/") + "/" for root in roots)
+    found: dict[str, set[str]] = {}
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+        for member in tar:
+            # Every entry sits under one `<repo>-<commit>/` directory.
+            path = member.name.split("/", 1)[-1]
+            if not (
+                member.isfile()
+                and path.startswith(prefixes)
+                and path.endswith(SOURCE_SUFFIXES)
+                and "/node_modules/" not in path
+                and not TEST_PATH.search(path)
+            ):
+                continue
+            text = tar.extractfile(member).read().decode("utf-8", errors="replace")
+            for name in env_reads(text):
+                found.setdefault(name, set()).add(path)
+    return {name: sorted(paths) for name, paths in found.items()}
 
 
 def report(chart_dir: Path, from_version: str, to_version: str) -> dict:
@@ -218,6 +292,39 @@ def report(chart_dir: Path, from_version: str, to_version: str) -> dict:
             lines.extend(f"  - `{m}`" for m in migrations)
         else:
             lines.append("- no new migration files")
+
+    lines.append("")
+    roots = [p.strip() for p in chart.get(ANNOTATION_SOURCE_ROOTS, "").split(",") if p.strip()]
+    try:
+        if not roots:
+            raise Unknown(f"{chart_dir.name} has no {ANNOTATION_SOURCE_ROOTS} annotation")
+        old_reads = source_env(repo, old_commit, roots)
+        new_reads = source_env(repo, new_commit, roots)
+        # Moved or renamed roots scan as an empty tree, which would otherwise
+        # read as "no new settings" from then on.
+        for commit, found in ((old_commit, old_reads), (new_commit, new_reads)):
+            if not found:
+                raise Unknown(f"no environment reads under {', '.join(roots)} at {commit[:12]}")
+    except Unknown as err:
+        reasons.append(str(err))
+        lines.append(f"- settings read in code — **could not be compared**: {err}")
+    else:
+        added = sorted(set(new_reads) - set(old_reads))
+        removed = sorted(set(old_reads) - set(new_reads))
+        if added:
+            reasons.append(f"newly read in code: {', '.join(added)}")
+            lines.append(f"- **{len(added)} setting(s) the code did not read before**:")
+            lines.extend(
+                f"  - `{name}` — {', '.join(f'`{p}`' for p in new_reads[name])}" for name in added
+            )
+        else:
+            lines.append("- no new settings read in code")
+        # Reported, never a reason to hold: a variable nobody reads any more
+        # cannot change what a running install does with a setting it lacks.
+        if removed:
+            lines.append(
+                f"- no longer read in code: {', '.join(f'`{name}`' for name in removed)}"
+            )
 
     verdict = "review" if reasons else "clean"
     lines.append("")
