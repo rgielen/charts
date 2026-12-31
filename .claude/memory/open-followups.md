@@ -1,6 +1,6 @@
 ---
 name: open-followups
-description: "OPEN: the single-branch upstream-sync not yet seen moving a real pull request; one unchecked index query on k3s-nuc (2026-12-24)"
+description: "OPEN: only the single-branch upstream-sync, not yet seen moving a real pull request (2026-12-31)"
 metadata:
   type: project
 ---
@@ -52,11 +52,8 @@ state; GitHub itself has not moved a pull request yet. **To close this:** the ne
 release arrives while one is held, check that the same pull request was retitled, that its
 stale labels are gone, and that verify and review ran against the new version.
 
-**7. One query left from the 6.26.0 index rebuilds.** k3s-nuc went past chart 2.9.0 long ago
-(2.15.0 pinned since 2026-12-19) and k3s-ze does not run this chart, so there is no upgrade
-left to watch. Nobody checked whether a rebuild left an `INVALID` index behind:
-`SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;` on the manifest database
-should return nothing.
+**7. ~~One query left from the 6.26.0 index rebuilds.~~ Closed 2026-12-31.** Queried on
+k3s-nuc: 145 indexes in the manifest database, none invalid.
 
 **A scheduled routine checks this file.** `rgielen/charts — open follow-ups`
 (`trig_01GGA4bUnenMByUoaKa6TeYF`, Mondays 07:00 UTC,

@@ -1,6 +1,7 @@
 # Plan: a chart for `hermes-webui`
 
-Status: **deferred, not started.** Nothing has been created under `charts/`.
+Status: **Phase 0 done on 2026-12-31, chart not started.** Nothing has been created
+under `charts/`.
 Tracked in <https://github.com/rgielen/charts/issues/41>.
 
 Upstream: <https://github.com/nesquena/hermes-webui> — a self-hosted browser
@@ -200,10 +201,39 @@ the README's security claim shrinks. If V1 fails, the chart depends on the root
 entrypoint and its recursive `chown` across the PVC — stop and re-discuss before
 building further.
 
+#### Results, 2026-12-31
+
+Measured in kind with `0.52.797`, the newest stable image (tag of 2026-12-09), all pods
+non-root with every capability dropped.
+
+| id  | result |
+| --- | --- |
+| V1  | **Fails as written, works with an init container.** The entrypoint seeds `/app` with `cp -a /apptoo/. /app/`, which sets the timestamps of `/app` itself. The root of an `emptyDir` belongs to root, so that is `Operation not permitted` and the container exits. It skips the step when `/app/server.py` exists, so an init container with the same non-root security context running `cp -R --no-preserve=ownership,timestamps /apptoo/. /app/` gets past it. No root and no `chown` involved. |
+| V2  | Passes. `readOnlyRootFilesystem: true` with `emptyDir` on `/app`, `/uv_cache` and `/tmp`; `/home/hermeswebui` needs no write access. `/app` takes 98 MB, `/uv_cache` 72 MB. |
+| V3  | About 9 s from container start to listening, with a fast connection. |
+| V4  | Connection refused until it listens, then 200. Never a 503, so one definition serves the startup and readiness probes. |
+| V5  | **Never stops cleanly by itself.** PID 1 is a bash that starts `python server.py` without `exec`, so SIGTERM never reaches the server: the pod used up its whole grace period (45 s) and was killed. A `preStop` hook that signals the Python process ends it in 1.3 s. The server drains active runs for up to 90 s (`HERMES_WEBUI_SHUTDOWN_DRAIN_SECONDS`), so the grace period has to exceed that value. |
+| V6  | Passes on local-path with UID 1024. With any other UID the auto-detection reads the root-owned volume, settles on 1024 and aborts. |
+| V7  | Reproduced: `hermeswebui MUST be running as UID 1024 GID 1024, current UID 2000 GID 2000`. UID 2000 works once `WANTED_UID` and `WANTED_GID` match it. |
+| V8  | Hangs for about 50 s at "Installing hermes-webui dependencies", then exits naming `https://pypi.org/simple/cryptography/`. Every restart needs PyPI, so an outage there keeps a restarted pod down. |
+
+Authentication works as assumed: with a password set, `/api/sessions` answers 401 and
+`/health` stays open.
+
+**Changed since the analysis.** The stable channel is active again, which settles open
+question 1 and makes `appVersion` `0.52.797`. `latest` now resolves to the same digest as
+`0.52.797` and `experimental` to that of `0.52.807`, so open question 2 is moot. A bare
+`X.Y.Z` tag still does not say which channel it came from: `0.52.807` exists only as
+`exp-v0.52.807`. The filter in Phase 5 stays necessary.
+
+**V1 met the abort criterion as written**, so building on needs a decision. The reason
+behind the criterion, dependence on the root entrypoint and its recursive `chown`, does not
+apply to the init container.
+
 ### Phase 1 — chart skeleton, `version: 1.0.0`
 
 - `Chart.yaml`: `apiVersion: v2`, `type: application`, `version: 1.0.0`,
-  `appVersion: "0.52.113"`, the four upstream annotations plus the new
+  `appVersion: "0.52.797"`, the five upstream annotations plus the new
   stable-channel annotation from Phase 5.
 - `templates/`: Deployment, Service, Secret, ConfigMap, PVC, ServiceAccount,
   Ingress, HTTPRoute, `NOTES.txt`, `tests/test-health.yaml`, `extra-objects.yaml`.
