@@ -73,7 +73,7 @@ jobs:
         with:
           regenerate: "false"
 
-      - name: Open a pull request per chart
+      - name: Open or move the pull request of each chart
         id: prepare
         if: steps.detect.outputs.updates != '[]'
         env:
@@ -103,10 +103,20 @@ jobs:
             bump=$(jq -r .bumpType <<< "$update")
             releases=$(jq -r .releasesUrl <<< "$update")
 
-            if git ls-remote --exit-code --heads origin "$branch" > /dev/null 2>&1; then
-              echo "$branch already exists -- leaving it alone."
-              continue
-            fi
+            # One pull request per chart. A held one is moved to the newer
+            # release instead of getting a sibling: siblings are all cut from the
+            # same main and compute the same chart version, so merging a second
+            # one publishes nothing.
+            state="$(python3 .github/scripts/upstream_sync.py branch-state \
+              "$branch" "$GITHUB_REF_NAME" "$dir" "$app")"
+            echo "$name: update branch is $state"
+            case "$state" in
+              current)
+                continue ;;
+              edited)
+                echo "::warning::$branch carries commits this workflow did not make, so it was not moved to $app. Merge or close its pull request; the next run picks up from there."
+                continue ;;
+            esac
 
             # Before anything is written: did the settings this chart models move
             # underneath it? Any doubt -- unreachable registry, missing label,
@@ -132,7 +142,14 @@ jobs:
             git commit \
               -m "feat($name): update to upstream $app" \
               -m "Chart version $chart_from -> $chart_version, appVersion $app_from -> $app."
-            git push origin "$branch"
+            if [ "$state" = "absent" ]; then
+              git push origin "$branch"
+            else
+              # Leased to the commit branch-state looked at, so a push that
+              # arrived since fails this run instead of vanishing.
+              git push --force-with-lease="$branch:$(git rev-parse "refs/remotes/origin/$branch")" \
+                origin "$branch"
+            fi
 
             body="$(mktemp)"
             {
@@ -149,11 +166,25 @@ jobs:
               cat "$report"
             } > "$body"
 
-            gh pr create \
-              --base "$GITHUB_REF_NAME" \
-              --head "$branch" \
-              --title "feat($name): update to upstream $app" \
-              --body-file "$body"
+            title="feat($name): update to upstream $app"
+            pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+            if [ -n "$pr" ]; then
+              gh pr edit "$pr" --title "$title" --body-file "$body"
+              # Labels describe the version the pull request used to propose.
+              # Removed one at a time, and only if present: `gh pr edit` fails on
+              # a label the repository does not have yet.
+              gh pr view "$pr" --json labels \
+                --jq '.labels[].name | select(startswith("upstream-"))' \
+                | while read -r label; do
+                    gh pr edit "$pr" --remove-label "$label"
+                  done
+            else
+              gh pr create \
+                --base "$GITHUB_REF_NAME" \
+                --head "$branch" \
+                --title "$title" \
+                --body-file "$body"
+            fi
 
             if [ "$bump" = "major" ]; then
               gh pr edit "$branch" --add-label upstream-major
@@ -294,6 +325,9 @@ jobs:
           STRUCTURED: ${{ steps.analysis.outputs.structured_output }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BRANCH: ${{ matrix.branch }}
+          # The pull request can move to a newer release and collect a review for
+          # each, so every comment says which one it is about.
+          VERSION: ${{ matrix.appVersion }}
         run: |
           gh label create upstream-impact --color D93F0B --force \
             --description "An upstream change affects what this chart models" > /dev/null
@@ -301,9 +335,9 @@ jobs:
           body="$(mktemp)"
           hold=0
           if [[ "$CONCLUSION" != "success" ]]; then
-            printf '%s' "" | python3 .github/scripts/format_review_comment.py "$RUN_URL" > "$body" || hold=$?
+            printf '%s' "" | python3 .github/scripts/format_review_comment.py "$RUN_URL" "$VERSION" > "$body" || hold=$?
           else
-            printf '%s' "$STRUCTURED" | python3 .github/scripts/format_review_comment.py "$RUN_URL" > "$body" || hold=$?
+            printf '%s' "$STRUCTURED" | python3 .github/scripts/format_review_comment.py "$RUN_URL" "$VERSION" > "$body" || hold=$?
           fi
 
           gh pr comment "$BRANCH" --body-file "$body"

@@ -18,9 +18,10 @@ import sys
 
 def main() -> int:
     run_url = sys.argv[1] if len(sys.argv) > 1 else ""
+    version = sys.argv[2] if len(sys.argv) > 2 else ""
     raw = sys.stdin.read().strip()
 
-    out: list[str] = ["### Upstream review", ""]
+    out: list[str] = [f"### Upstream review {version}".rstrip(), ""]
 
     if not raw:
         out += [

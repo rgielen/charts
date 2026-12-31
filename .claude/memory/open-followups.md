@@ -1,6 +1,6 @@
 ---
 name: open-followups
-description: "OPEN: inotify limits; the drift check blind to settings read only in code; upstream-sync stacking stale pull requests; index rebuild time on the consumers (2026-10-01)"
+description: "OPEN: the drift check blind to settings read only in code; the single-branch upstream-sync not yet seen moving a real pull request; one unchecked index query on k3s-nuc (2026-12-24)"
 metadata:
   type: project
 ---
@@ -26,17 +26,10 @@ request, verify — ran unattended and correctly.
 `.github/workflows/**` now merge through the API, and the local-squash workaround is no
 longer needed.
 
-**4. The inotify limits may not be persistent.** `kind` needs more than the default 128
-`fs.inotify.max_user_instances`; below that `kube-proxy` dies with
-`fsnotify watcher init: too many open files`, CoreDNS never becomes ready, and the symptom
-that reaches you is `EAI_AGAIN` on the database hostname — nothing that points at inotify.
-Raised at runtime on 2026-09-01, but making it survive a reboot was left to the user:
-
-```sh
-printf 'fs.inotify.max_user_instances = 512\nfs.inotify.max_user_watches = 524288\n' \
-  | sudo tee /etc/sysctl.d/99-inotify.conf
-sudo sysctl --system
-```
+**4. ~~The inotify limits may not be persistent.~~ Resolved 2026-12-24.** They are in
+`/etc/sysctl.d/99-inotify.conf` and were still in effect after the reboot of 2026-12-11.
+The symptom is worth keeping: with the default 128 `fs.inotify.max_user_instances`,
+`kube-proxy` in `kind` dies, and what reaches you is `EAI_AGAIN` on the database hostname.
 
 **5. The drift check still cannot see a setting read only in code.** Since 2026-10-01
 `chart_audit.py` scans `charts.rgielen.de/upstream-source-roots` for `process.env` reads,
@@ -50,32 +43,22 @@ what gets merged unattended, so it needs a decision first. Separately, the first
 listed 16 such settings for `manifest-llm-gateway` that nobody has classified yet;
 `TRUST_PROXY` and `DATABASE_UNPOOLED_URL` are the operational ones.
 
-**6. `upstream-sync` stacks pull requests while one is on hold.** Each night it opens a
-new `upstream/<chart>-<tag>` branch for the newest tag, cut from `main` and versioned from
-`main`'s `Chart.yaml`. While a pull request is held, `main` stays put, so every later one
-starts from the same base and computes the same `version`. Between 2026-09-28 and
-2026-10-01 that produced #61 (6.26.1), #62 (6.27.0) and #63 (6.28.1), all based on 6.25.5
-and all at `version: 2.9.0`. Once #59 shipped 2.9.0, each one conflicted, and merging any
-of them with the conflict resolved would have released nothing. #61 and #63 were rebuilt
-on `main` by hand (2.10.0, 2.11.0) and #62 was closed. The fix: when an
-`upstream/<chart>-*` pull request is already open, the sync should move that branch to the
-new tag, recut from current `main`, and retitle it. It should not open another. Today the
-existence check at `upstream-sync.yaml` (`git ls-remote ... "$branch"`) only matches the
-exact tag, so it never notices the older branch. It recurred with #78 (6.29.0, opened 2026-11-05): an unrelated Renovate bump (#71, curl) shipped
-2.11.9 while it was held, so #78 conflicted at 2.12.0; 6.29.1 appeared before anyone looked,
-so #78 was closed and 6.29.1 built by hand on the same branch scheme, which also makes the
-nightly sync skip that tag. Third time 2026-11-30 to 2026-12-07: #86 (6.30.0), #88 (6.31.0) and #89 (6.31.1), all at `version: 2.14.0` from 2.13.0. Nothing had shipped in between, so #89 was extended by hand (the review's `MODEL_DEPRECATIONS_*` finding plus the helm-docs 1.15.1 bump from #87) and merged as 2.14.0, and #86 and #88 were closed. The fix is overdue. Fourth time right after: #91 (6.32.0) and #93 (6.33.0), both at 2.15.0 from 2.14.0, plus a Renovate curl bump (#90) at 2.14.1 on the same base; #93 was extended and merged as 2.15.0 with the curl bump folded in, #90 and #91 closed (2026-12-16). Until this is fixed: **before merging an
-`upstream/*` pull request, check that its `Chart.yaml` `version` is above the last
-published one and that it is not `DIRTY`.**
+**6. `upstream-sync` keeps one branch per chart; not yet seen doing it for real.** It used
+to open a new `upstream/<chart>-<tag>` pull request every night one was held, all cut from
+the same `main` and computing the same `version`, so only the first merged would have
+shipped. That happened five times between 2026-09-28 and 2026-12-24 (last: #96 to #99, with
+#99 merged as 2.16.0). The branch is now `upstream/<chart>`, recut in place when the
+upstream or the chart on `main` moves, and left alone once somebody else commits to it. The
+workflow step was run against a throwaway repository with a stubbed `gh`, through every
+state; GitHub itself has not moved a pull request yet. **To close this:** the next time a
+release arrives while one is held, check that the same pull request was retitled, that its
+stale labels are gone, and that verify and review ran against the new version.
 
-**7. The 6.26.0 index rebuilds have not been timed.** Upstream 6.26.0 (chart 2.9.0) adds
-`1803000000000-CoverRequestsLogFilters` and `1803100000000-CoverHarnessRequestsIndex`.
-They rebuild `requests` indexes with `CREATE INDEX CONCURRENTLY` inside the pre-upgrade
-hook Job, and `manifest.migrations.job.activeDeadlineSeconds` defaults to 900. Nobody
-measured how long these take on k3s-nuc or k3s-ze. When those clusters move from a
-version below 2.9.0, watch the migration Job. A Job killed mid-build can leave an
-`INVALID` index behind, and whether the upstream's in-place rebuild recovers from that was
-not checked.
+**7. One query left from the 6.26.0 index rebuilds.** k3s-nuc went past chart 2.9.0 long ago
+(2.15.0 pinned since 2026-12-19) and k3s-ze does not run this chart, so there is no upgrade
+left to watch. Nobody checked whether a rebuild left an `INVALID` index behind:
+`SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;` on the manifest database
+should return nothing.
 
 **A scheduled routine checks this file.** `rgielen/charts — open follow-ups`
 (`trig_01GGA4bUnenMByUoaKa6TeYF`, Mondays 07:00 UTC,
