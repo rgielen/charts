@@ -187,9 +187,9 @@ not merge: whether the new version suits the chart is a judgement call.
 
 ## Upstream image tracking
 
-A chart whose `appVersion` follows a container image carries four `Chart.yaml`
+A chart whose `appVersion` follows a container image carries five `Chart.yaml`
 annotations (`charts.rgielen.de/upstream-image`, `-tag-pattern`, `-releases`,
-`-watch-paths`). `upstream-sync.yaml` watches the image nightly, bumps `appVersion` **and**
+`-watch-paths`, `-source-roots`). `upstream-sync.yaml` watches the image nightly, bumps `appVersion` **and**
 `version` together, regenerates the README, opens a pull request, merges it only when
 the bump is not a major one **and** the drift check is clean, and then **starts the release
 itself**. That coupled bump is precisely what Renovate cannot do, which is why
@@ -198,8 +198,10 @@ itself**. That coupled bump is precisely what Renovate cannot do, which is why
 The drift check (`.github/scripts/upstream_diff.py`) resolves both image tags to upstream
 commits through `org.opencontainers.image.revision` — release notes are not usable here,
 the upstream publishes image tags with no matching GitHub release — and diffs the
-`-watch-paths` files between them. Everything it cannot determine is `review`, which holds
-the pull request with the diff in its body. It never decides whether a change *matters*.
+`-watch-paths` files between them. Those files are only what the upstream documents, so it
+also scans the code under `-source-roots` at both commits and holds when that reads an
+environment variable it did not read before. Everything it cannot determine is `review`,
+which holds the pull request with the diff in its body. It never decides whether a change *matters*.
 
 Each chart has **one** update branch, `upstream/<name>`, and so at most one pull request.
 When the upstream releases again while it is held, or `main` changes the chart underneath
