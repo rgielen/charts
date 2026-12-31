@@ -10,6 +10,39 @@ entries:
       charts.rgielen.de/upstream-watch-paths: docker/.env.example,docker/docker-compose.yml,packages/backend/.env.example,packages/backend/src/config/app.config.ts
     apiVersion: v2
     appVersion: 6.36.5
+    created: "2026-12-31T10:32:57.502886772Z"
+    description: Manifest, the self-hosted LLM gateway, proxy and dashboard.
+    digest: b3dc707d098e41e474889606e8324b7cfa38bb44464ea79cb66fd83444ac00f9
+    home: https://manifest.build
+    icon: https://manifest.build/images/favicon.png
+    keywords:
+    - llm
+    - gateway
+    - proxy
+    - openai
+    - anthropic
+    - ollama
+    - ai
+    maintainers:
+    - name: rgielen
+      url: https://github.com/rgielen
+    name: manifest-llm-gateway
+    sources:
+    - https://github.com/mnfst/llm-gateway
+    - https://github.com/rgielen/charts
+    type: application
+    urls:
+    - https://github.com/rgielen/charts/releases/download/manifest-llm-gateway-2.18.0/manifest-llm-gateway-2.18.0.tgz
+    version: 2.18.0
+  - annotations:
+      charts.rgielen.de/upstream-config-sources: packages/backend/src/config/app.config.ts,packages/backend/.env.example,docker/.env.example
+      charts.rgielen.de/upstream-image: docker.io/manifestdotbuild/manifest
+      charts.rgielen.de/upstream-releases: https://github.com/mnfst/llm-gateway/releases/tag/manifest@{version}
+      charts.rgielen.de/upstream-source-roots: packages/backend/src
+      charts.rgielen.de/upstream-tag-pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+      charts.rgielen.de/upstream-watch-paths: docker/.env.example,docker/docker-compose.yml,packages/backend/.env.example,packages/backend/src/config/app.config.ts
+    apiVersion: v2
+    appVersion: 6.36.5
     created: "2026-12-31T09:54:15.087612644Z"
     description: Manifest, the self-hosted LLM gateway, proxy and dashboard.
     digest: 32ac7cc8bfa8d8b4e0075f910f0b306fc40cfa8f0e8ae6fcf1be708c73d20cd2
@@ -1352,4 +1385,4 @@ entries:
     urls:
     - https://github.com/rgielen/charts/releases/download/manifest-llm-gateway-0.1.0/manifest-llm-gateway-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-31T09:54:15.088239634Z"
+generated: "2026-12-31T10:32:57.503253047Z"
